@@ -23,6 +23,7 @@ from core.economics import (
     calculate_emi,
     recommend_capacity_kw,
 )
+from core.geometry import worst_case_shading
 from core.resource import SolarResourceProvider
 from flow import route as partner_engine
 from flow import store
@@ -229,6 +230,72 @@ def _normalise_segment(raw: Any, record: dict | None = None) -> str:
     return segment
 
 
+# W3. Obstacle geometry is optional. When the discovery rail can supply the
+# shadow casters, ingest evaluates the worst of the three representative days
+# and stamps the day on the record. When it cannot, the record states that the
+# optimistic single-day default was used, so no shading number is left silent.
+_OBSTACLE_KEYS = ("obstacles", "obstacle_geometry", "roof_obstacles")
+_ROOF_WIDTH_KEYS = ("roof_width_m", "roof_w", "width_m")
+_ROOF_DEPTH_KEYS = ("roof_depth_m", "roof_d", "depth_m")
+
+_DEFAULT_SHADING_BASIS = (
+    "optimistic_single_day_default_172_summer_solstice_no_obstacles_supplied"
+)
+
+
+def _picked(record: dict, keys: tuple[str, ...]) -> Any:
+    for key in keys:
+        if key in record and not _is_blank(record[key]):
+            return record[key]
+    return None
+
+
+def _shading(raw: dict, roof_area: float) -> dict:
+    """Resolve the shading loss AND the basis that produced it.
+
+    With obstacle geometry, ``worst_case_shading`` returns the worst of the
+    winter solstice, equinox and summer solstice, and the record carries the
+    day that produced the number. Without geometry, the optimistic single-day
+    default applies and the basis says so explicitly. A shading number whose
+    basis is unstated is the defect this removes.
+    """
+    obstacles = _picked(raw, _OBSTACLE_KEYS)
+    if isinstance(obstacles, list) and obstacles:
+        roof_w = _picked(raw, _ROOF_WIDTH_KEYS)
+        roof_d = _picked(raw, _ROOF_DEPTH_KEYS)
+        try:
+            if roof_w is None and roof_area > 0:
+                roof_w = roof_area ** 0.5
+            roof_w = float(roof_w) if roof_w is not None else 0.0
+            if roof_d is None:
+                if roof_w > 0 and roof_area > 0:
+                    roof_d = roof_area / roof_w
+                elif roof_area > 0:
+                    roof_d = roof_area ** 0.5
+            roof_d = float(roof_d) if roof_d is not None else 0.0
+        except (TypeError, ValueError):
+            roof_w = roof_d = 0.0
+
+        if roof_w > 0 and roof_d > 0:
+            record = worst_case_shading(roof_w, roof_d, obstacles)
+            return {
+                "shading_loss_pct": float(record["shading_loss_pct"]),
+                "shading_basis": (
+                    "worst_of_days_355_81_172_day_%d_%s"
+                    % (record["day_of_year"], record["day_label"])
+                ),
+                "shading_day_of_year": int(record["day_of_year"]),
+                "shading_day_label": record["day_label"],
+            }
+
+    return {
+        "shading_loss_pct": float(_pick(raw, "shading_loss_pct") or 10.0),
+        "shading_basis": _DEFAULT_SHADING_BASIS,
+        "shading_day_of_year": None,
+        "shading_day_label": None,
+    }
+
+
 class CandidateIngestor:
     """Runs module 1-2 output through the full 3-9 pipeline."""
 
@@ -375,7 +442,10 @@ class CandidateIngestor:
             or resource.get("specific_yield_kwh_per_kw")
             or core_sizing.FALLBACK_SPECIFIC_YIELD_KWH_PER_KW
         )
-        shading_loss = float(_pick(raw, "shading_loss_pct") or 10.0)
+        # W3. With obstacle geometry this is the worst of the three days and
+        # the basis names the day; without it the basis names the default.
+        shading = _shading(raw, roof_area)
+        shading_loss = shading["shading_loss_pct"]
 
         sizing = recommend_capacity_kw(
             segment=segment,
@@ -472,6 +542,9 @@ class CandidateIngestor:
             "sizing": sizing,
             "annual_generation_kwh": round(generation, 1),
             "annual_shading_loss_pct": shading_loss,
+            "shading_basis": shading["shading_basis"],
+            "shading_day_of_year": shading["shading_day_of_year"],
+            "shading_day_label": shading["shading_day_label"],
             "monthly_consumption_kwh": monthly_kwh,
             "consumption_assumed": consumption_assumed,
             "tariff_rs_kwh": tariff_rate,
