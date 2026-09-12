@@ -40,3 +40,4 @@ results/
 
 # This repository is code only. Documents live in ~/solar-lead-engine-notes
 *.md
+.pytest_cache/

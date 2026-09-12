@@ -11,10 +11,11 @@ dispatched set is a different quantity and depends on the base rate.
 This script demonstrates the difference on purpose, so the claim can be
 corrected in the documents rather than argued about.
 """
+import os
 import sys
-sys.path.insert(0, 'src')
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
-from solar_conformal import conformal_calibrate, nonconformity
+from core.conformal import conformal_calibrate, nonconformity
 
 rng = np.random.default_rng(0)
 

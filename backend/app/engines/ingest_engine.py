@@ -20,8 +20,19 @@ a schema argument instead of a test.
 
 from __future__ import annotations
 
+import sys
 from pathlib import Path
 from typing import Any, Iterable
+
+# core/ lives at the repository root, one level above backend/. Add it to the
+# import path so the one sizing rule in core/sizing.py is reachable whether the
+# app boots from backend (uvicorn app.main:app) or from the repository root
+# (pytest at the root).
+_REPO_ROOT = Path(__file__).resolve().parents[3]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from core import sizing as core_sizing  # noqa: E402
 
 from app import store
 from app.engines import partner_engine
@@ -319,7 +330,11 @@ class CandidateIngestor:
 
         roof_area = float(_pick(raw, "roof_area_m2") or 0)
         usable_fraction = 0.70 if segment == "residential" else 0.80
-        roof_capacity_kw = (roof_area * usable_fraction) / 10.0
+        # THE one sizing rule: core/sizing.capacity_kw. roof_area and the
+        # fraction give usable square metres; capacity_kw returns kWp at
+        # 200 W per square metre. Dividing by 10 (100 W per square metre)
+        # was defect d7 and is gone.
+        roof_capacity_kw = core_sizing.capacity_kw(roof_area * usable_fraction)
 
         specific_yield = float(
             resource.get("annual_specific_yield")

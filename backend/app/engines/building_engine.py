@@ -320,6 +320,11 @@ def load_candidates(
         gdf["roof_area_m2"] * 0.70
     )
 
+    # The one sizing rule lives in core/sizing.py as WATTS_PER_M2 = 200.0.
+    # Dividing usable area by 5.0 is the same rule: 1000 W per kW divided by
+    # 200 W per square metre is 5.0 square metres per kW. This line is not
+    # changed in brief 0002, it is only annotated here as the second home
+    # that agrees with the rule.
     gdf["pv_capacity_kw"] = (
         gdf["usable_roof_area_m2"] / 5.0
     )
