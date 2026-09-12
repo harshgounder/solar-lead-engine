@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 import os
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -57,6 +58,7 @@ from core.economics import (
 from core.geometry import load_candidates
 from core.resource import SolarResourceProvider
 from core.resource import analyze as analyze_solar
+from core.sizing import TARGET_AREA
 from flow import funnel as whatsapp_flow
 from flow import route as partner_engine
 from flow import store
@@ -1237,14 +1239,31 @@ async def cluster_heatmap(request: HeatmapRequest):
 
 @insights_router.get("/heatmap/leads")
 async def lead_heatmap(
-    min_lon: float = Query(...), min_lat: float = Query(...),
-    max_lon: float = Query(...), max_lat: float = Query(...),
+    min_lon: float | None = Query(None), min_lat: float | None = Query(None),
+    max_lon: float | None = Query(None), max_lat: float | None = Query(None),
     min_propensity: float = 0, limit: int = 2000,
 ):
     """
     Scored leads inside a map viewport, as GeoJSON points. This is the
     layer the dashboard map draws on top of the capacity surface.
+
+    The four bbox parameters are optional. Omitting any of them falls back
+    to the target-area box around EPIP-Sitapura, so "give me everything" is
+    expressible without repeating the coordinates the map already knows.
     """
+    if None in (min_lon, min_lat, max_lon, max_lat):
+        area_lat = TARGET_AREA["latitude"]
+        area_lon = TARGET_AREA["longitude"]
+        radius_m = TARGET_AREA["radius_m"]
+        d_lat = radius_m / 111_320.0
+        d_lon = radius_m / (
+            111_320.0 * math.cos(math.radians(area_lat))
+        )
+        min_lon = area_lon - d_lon if min_lon is None else min_lon
+        max_lon = area_lon + d_lon if max_lon is None else max_lon
+        min_lat = area_lat - d_lat if min_lat is None else min_lat
+        max_lat = area_lat + d_lat if max_lat is None else max_lat
+
     leads = store.list_leads(
         min_propensity=min_propensity,
         bbox=(min_lon, min_lat, max_lon, max_lat),
@@ -2097,10 +2116,10 @@ async def frontend_leads(
 ):
 
     return await get_leads(
-        minimum_propensity_score,
-        minimum_financing_score,
-        routing_class,
-        limit
+        minimum_propensity_score=minimum_propensity_score,
+        minimum_financing_score=minimum_financing_score,
+        routing_class=routing_class,
+        limit=limit,
     )
 
 

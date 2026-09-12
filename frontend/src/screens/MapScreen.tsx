@@ -21,11 +21,43 @@ interface Bbox {
 
 const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
 
+// The debug overlay is off for users. Append ?mapdebug=1 to the URL (either
+// before the hash or inside it) to reveal the raw viewport query again.
+function debugOverlayEnabled(): boolean {
+  try {
+    const search = new URLSearchParams(window.location.search)
+    if (search.get('mapdebug') === '1') return true
+    const hashQuery = window.location.hash.split('?')[1] ?? ''
+    return new URLSearchParams(hashQuery).get('mapdebug') === '1'
+  } catch {
+    return false
+  }
+}
+
+// A symbol layer must name a font stack the active basemap's glyph server
+// serves. When it does not, the glyph load fails during tile parsing and the
+// whole clustered source stops delivering features, so every layer over it
+// draws nothing. Read a font the style already uses rather than guessing, and
+// skip the count layer entirely on a style with no symbol text (raster).
+function styleTextFont(map: maplibregl.Map): string[] | null {
+  const layers = map.getStyle().layers ?? []
+  for (const layer of layers) {
+    const layout = (layer as { layout?: Record<string, unknown> }).layout
+    const font = layout?.['text-font']
+    if (Array.isArray(font) && font.length > 0) {
+      return font as string[]
+    }
+  }
+  return null
+}
+
 export default function MapScreen() {
   const container = useRef<HTMLDivElement | null>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const latestHeat = useRef<GeoJSON.FeatureCollection>(EMPTY_FC)
   const basemapInitialised = useRef(false)
+  const styleReady = useRef(false)
+  const debugOverlay = useMemo(() => debugOverlayEnabled(), [])
 
   const basemap = useUi((state) => state.basemap)
   const setBasemap = useUi((state) => state.setBasemap)
@@ -131,17 +163,21 @@ export default function MapScreen() {
           'circle-stroke-color': '#070b12',
         },
       })
-      map.addLayer({
-        id: 'cluster-count',
-        type: 'symbol',
-        source: 'leads',
-        filter: ['has', 'point_count'],
-        layout: {
-          'text-field': ['get', 'point_count_abbreviated'],
-          'text-size': 12,
-        },
-        paint: { 'text-color': '#070b12' },
-      })
+      const clusterFont = styleTextFont(map)
+      if (clusterFont) {
+        map.addLayer({
+          id: 'cluster-count',
+          type: 'symbol',
+          source: 'leads',
+          filter: ['has', 'point_count'],
+          layout: {
+            'text-field': ['get', 'point_count_abbreviated'],
+            'text-size': 12,
+            'text-font': clusterFont,
+          },
+          paint: { 'text-color': '#070b12' },
+        })
+      }
       map.addLayer({
         id: 'unclustered',
         type: 'circle',
@@ -188,10 +224,12 @@ export default function MapScreen() {
         `&max_lon=${next.max_lon}&min_propensity=${next.min_propensity}` +
         `&limit=${next.limit}`
       setLastBboxRequest(request)
-      // eslint-disable-next-line no-console
-      console.info('[bbox] moveend issues', request)
+      if (debugOverlay) {
+        // eslint-disable-next-line no-console
+        console.info('[bbox] moveend issues', request)
+      }
     },
-    [filters.minPropensity, setLastBboxRequest],
+    [filters.minPropensity, setLastBboxRequest, debugOverlay],
   )
 
   useEffect(() => {
@@ -216,10 +254,23 @@ export default function MapScreen() {
     )
 
     map.on('load', () => {
+      styleReady.current = true
       installLayers(map)
       publishBbox(map)
     })
-    map.on('style.load', () => installLayers(map))
+    map.on('style.load', () => {
+      // Kept for URL styles, which fire style.load after the style arrives.
+      if (!styleReady.current) return
+      installLayers(map)
+    })
+    map.on('styledata', () => {
+      // setStyle with a style object fires styledata but not style.load, so
+      // this is the hook that rebuilds the sources and layers after a
+      // basemap change. installLayers is guarded, so repeated styledata
+      // events do not add duplicates.
+      if (!styleReady.current) return
+      installLayers(map)
+    })
     map.on('moveend', () => publishBbox(map))
 
     map.on('click', 'clusters', (event) => {
@@ -463,9 +514,11 @@ export default function MapScreen() {
             <div ref={container} style={{ height: '70vh', minHeight: 540 }} />
             <div className="pointer-events-none absolute left-2 top-2 rounded-md border border-ink-700 bg-ink-950/85 px-2.5 py-1.5 text-[11px] text-slate-300">
               <div>{heat.isSuccess ? `${inView} leads in view` : 'querying the API'}</div>
-              <div className="mt-0.5 font-mono text-[10px] text-slate-500">
-                {lastBboxRequest}
-              </div>
+              {debugOverlay && (
+                <div className="mt-0.5 font-mono text-[10px] text-slate-500">
+                  {lastBboxRequest}
+                </div>
+              )}
             </div>
           </div>
           {heat.isError && (
@@ -477,8 +530,9 @@ export default function MapScreen() {
             </div>
           )}
           <div className="mt-2 text-[11px] text-slate-500">
-            Every moveend issues the four bbox parameters to /api/v1/heatmap/leads.
-            The last request is printed on the map overlay above.
+            Every moveend issues the four bbox parameters to /api/v1/heatmap/leads
+            and refreshes the lead count. Add ?mapdebug=1 to the URL to show the
+            raw query on the map.
           </div>
         </div>
       </div>

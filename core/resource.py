@@ -38,6 +38,13 @@ STC_CELL_TEMPERATURE_C = 25.0
 # ASSUMPTION: inverter conversion efficiency. No sourced figure exists.
 INVERTER_EFFICIENCY = 0.97
 
+# ASSUMPTION: DC wiring loss and module mismatch loss. The flat 0.86 bundled
+# both; the named stack had neither, so the product was optimistic by the
+# standard 1 to 2 percent each. No sourced figure exists for this site, so
+# both are labelled ASSUMPTION rather than cited.
+WIRING_LOSS = 0.98
+MISMATCH_LOSS = 0.98
+
 # ASSUMPTION: design DC to AC ratio, and the ratio above which clipping
 # applies. Clipping is computed, not invented: the loss is the share of the
 # representative plane-of-array energy above the irradiance at which the array
@@ -723,7 +730,32 @@ def build_derate_stack(
     )
     applied.append("inverter_efficiency")
 
-    # 7. CLIPPING. Applies only when the DC to AC ratio exceeds the labelled
+    # 7. WIRING and 8. MISMATCH. The flat 0.86 bundled both; the named stack
+    # had neither, so the product was optimistic by the standard 1 to 2
+    # percent each. Neither has a sourced figure for this site, so both are
+    # labelled ASSUMPTION and carry a low confidence rather than a citation.
+    evidence["wiring"] = _term(
+        "wiring",
+        WIRING_LOSS,
+        "ratio",
+        "ASSUMPTION: 2 percent DC cabling loss",
+        0.4,
+        True,
+        "the flat 0.86 bundled wiring loss; added back as a labelled assumption",
+    )
+    applied.append("wiring")
+    evidence["mismatch"] = _term(
+        "mismatch",
+        MISMATCH_LOSS,
+        "ratio",
+        "ASSUMPTION: 2 percent module mismatch loss",
+        0.4,
+        True,
+        "the flat 0.86 bundled mismatch loss; added back as a labelled assumption",
+    )
+    applied.append("mismatch")
+
+    # 9. CLIPPING. Applies only when the DC to AC ratio exceeds the labelled
     # threshold; the record says whether it bit.
     if poa_profile is not None and weights is not None and len(poa_profile) > 0:
         clip_value, clipped, clip_loss = clipping_factor(

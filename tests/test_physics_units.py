@@ -102,10 +102,10 @@ def test_g1_specific_yield_band_over_demo(tmp_path):
     shading, so the per-building shading derate is divided back out before
     the band check. The offline resource at Jaipur returns 1649.57 kWh per
     square metre per year. BRIEF 0008 replaces the flat 0.86 with the derate
-    stack product, 0.8180 at Jaipur, so the implied yield is 1649.57 * 0.8180
-    = 1349.3 kWh per kWp per year. The representative-geometry path drops sun
-    below 2 degrees elevation, which pulls its figure a little lower. Both sit
-    inside the band.
+    stack product, 0.78559 at Jaipur after BRIEF 0010 adds the wiring and
+    mismatch terms, so the implied yield is 1649.57 * 0.78559 = 1295.9 kWh per
+    kWp per year. The representative-geometry path drops sun below 2 degrees
+    elevation, which pulls its figure a little lower. Both sit inside the band.
     """
     path = _demo_buildings_path(tmp_path)
     buildings, _ = load_candidates(str(path), LAT, LON, 1500, None)
@@ -149,7 +149,7 @@ def test_g3_offline_provider_specific_yield():
 
     Annual irradiation 1649.57 kWh per square metre per year. The specific
     yield is the irradiation times the derate stack product, not the flat
-    0.86: 1649.57 * 0.81798 = 1349.32 kWh per kWp per year. The band is 1200
+    0.86: 1649.57 * 0.78559 = 1295.89 kWh per kWp per year. The band is 1200
     to 2000, and the value must equal irradiation times the stack product
     within 1 percent. The stack product is below 0.86 because the flat ratio
     was flattering the yield, so this is a drop against the old 1418.63.
@@ -255,11 +255,12 @@ def test_g6_hand_computed_anchor():
 
     1000 square metres of usable roof at 200 W per square metre is 200
     kWp. Plane insolation 1800 kWh per square metre per year. BRIEF 0008
-    replaces the flat 0.86 with the derate stack product, 0.817985 at
-    Jaipur, so generation is 200 * 1800 * 0.817985 = 294474.58 kWh per
-    year. The old flat ratio gave 200 * 1800 * 0.86 = 309600 kWh, so the
-    stack drops the anchor by 4.88 percent. The drop is the honest
-    direction: the flat ratio was flattering the yield.
+    replaces the flat 0.86 with the derate stack product, 0.785593 at
+    Jaipur after BRIEF 0010 adds wiring and mismatch, so generation is
+    200 * 1800 * 0.785593 = 282813.4 kWh per year. The old flat ratio gave
+    200 * 1800 * 0.86 = 309600 kWh, so the stack drops the anchor by 8.65
+    percent. The drop is the honest direction: the flat ratio was flattering
+    the yield.
     """
     buildings = _synthetic_buildings(
         usable_m2=1000.0,

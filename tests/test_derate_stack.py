@@ -87,11 +87,11 @@ def test_each_term_participates_multiplicatively():
 def test_removing_a_term_that_carries_a_loss_changes_the_answer():
     """Removing a lossy term changes the product.
 
-    Temperature, inverter efficiency, clipping and availability each carry a
-    value below 1.0, so dropping the term, which is setting it to 1.0, must
-    raise the product. The declared NOT-modelled terms and first-year ageing
-    are 1.0 by construction, so removing them is an identity and the test says
-    so rather than pretending otherwise.
+    Temperature, inverter efficiency, wiring, mismatch, clipping and
+    availability each carry a value below 1.0, so dropping the term, which is
+    setting it to 1.0, must raise the product. The declared NOT-modelled terms
+    and first-year ageing are 1.0 by construction, so removing them is an
+    identity and the test says so rather than pretending otherwise.
     """
     stack = site_derate_stack(LAT, LON, "offline")
     nominal = _product(stack["evidence"], stack["applied"])
@@ -104,6 +104,8 @@ def test_removing_a_term_that_carries_a_loss_changes_the_answer():
     assert lossy == {
         "temperature",
         "inverter_efficiency",
+        "wiring",
+        "mismatch",
         "clipping",
         "availability",
     }
@@ -244,6 +246,8 @@ def test_rendered_page_surfaces_applied_and_not_modelled_lists():
     for name in (
         "temperature",
         "inverter_efficiency",
+        "wiring",
+        "mismatch",
         "clipping",
         "availability",
         "ageing",
