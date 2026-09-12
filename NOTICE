@@ -12,3 +12,11 @@ tools/textrules.py, tests/test_conformal.py.
 
 The upstream project carried no license, so all rights were reserved by default.
 No license has been chosen for this repository yet. It stays private until one is.
+
+Vendored third party code, both files unmodified:
+  web/vendor/leaflet.js and web/vendor/leaflet.css, Leaflet 1.9.4,
+  (c) 2010-2023 Vladimir Agafonkin and Leaflet contributors, BSD 2-Clause.
+  Fetched from https://unpkg.com/leaflet@1.9.4/dist/ on 2026-09-12.
+  Vendored so the page loads with no CDN request. Map tiles come from
+  OpenStreetMap at runtime and are attributed on the map itself, as their
+  licence requires.
