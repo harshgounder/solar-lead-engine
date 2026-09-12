@@ -554,6 +554,17 @@ class LeadEngine:
                         "shadow_method"
                     ],
 
+                "shading_basis":
+                    solar[
+                        "shadow_method"
+                    ],
+
+                "derate":
+                    solar[
+                        "derate"
+                    ] if "derate" in solar
+                    else None,
+
                 "discom":
                     tariff["discom"],
 

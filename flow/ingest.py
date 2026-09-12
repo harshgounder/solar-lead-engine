@@ -545,6 +545,9 @@ class CandidateIngestor:
             "shading_basis": shading["shading_basis"],
             "shading_day_of_year": shading["shading_day_of_year"],
             "shading_day_label": shading["shading_day_label"],
+            # BRIEF 0008. The named derate stack, with each applied term and
+            # each NOT-modelled hazard, travels on the record.
+            "derate": resource.get("derate"),
             "monthly_consumption_kwh": monthly_kwh,
             "consumption_assumed": consumption_assumed,
             "tariff_rs_kwh": tariff_rate,

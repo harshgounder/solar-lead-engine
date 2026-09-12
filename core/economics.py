@@ -5,6 +5,11 @@ import math
 from dataclasses import dataclass, field
 from pathlib import Path
 
+# BRIEF 0008. Ageing now has one home, the derate stack in core/resource.py.
+# Both callers import it so the 0.005 cannot drift between generation and the
+# cash flow.
+from core.resource import AGEING_PER_YEAR
+
 # D2. The one home for turnkey capex per kW. Both values are ASSUMPTION:
 # neither is sourced and a price check is owed. Residential carries the old
 # planning figure of 64000; commercial and industrial carry 55000.
@@ -117,7 +122,7 @@ def calculate_project_economics(
     segment: str,
     capex_per_kw_inr: float | None = None,
     subsidy_rs: float = 0,
-    annual_degradation: float = 0.005,
+    annual_degradation: float = AGEING_PER_YEAR,
     annual_opex_fraction: float = 0.01,
     lifetime_years: int = 25
 ):
@@ -474,7 +479,7 @@ class OfferAssumptions:
     loan_rate: float = 0.105
     loan_years: int = 7
     loan_ltv: float = 0.80              # lender funds 80% of net capex
-    annual_degradation: float = 0.005
+    annual_degradation: float = AGEING_PER_YEAR
     annual_opex_fraction: float = 0.01  # of GROSS capex, not net
     lifetime_years: int = 25
     tariff_escalation: float = 0.03     # discom tariffs do not stay still

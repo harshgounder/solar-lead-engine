@@ -15,6 +15,7 @@ os.environ.setdefault("RAAH_DB_PATH", os.path.join(tempfile.mkdtemp(), "t.db"))
 
 import numpy as np
 import geopandas as gpd
+import pytest
 from shapely.geometry import box
 
 from core.geometry import load_candidates
@@ -24,6 +25,7 @@ from core.resource import (
     analyze,
     plane_of_array,
     representative_times,
+    site_derate_stack,
 )
 from api.schemas import SLAProfile
 from core.resource import SolarResourceProvider
@@ -99,10 +101,11 @@ def test_g1_specific_yield_band_over_demo(tmp_path):
     Specific yield is a property of the resource, not of one roof's
     shading, so the per-building shading derate is divided back out before
     the band check. The offline resource at Jaipur returns 1649.57 kWh per
-    square metre per year, so with a 0.86 performance ratio the implied
-    yield is 1649.57 * 0.86 = 1418.6 kWh per kWp per year. The
-    representative-geometry path drops sun below 2 degrees elevation,
-    which pulls its figure to 1399.6. Both sit inside the band.
+    square metre per year. BRIEF 0008 replaces the flat 0.86 with the derate
+    stack product, 0.8180 at Jaipur, so the implied yield is 1649.57 * 0.8180
+    = 1349.3 kWh per kWp per year. The representative-geometry path drops sun
+    below 2 degrees elevation, which pulls its figure a little lower. Both sit
+    inside the band.
     """
     path = _demo_buildings_path(tmp_path)
     buildings, _ = load_candidates(str(path), LAT, LON, 1500, None)
@@ -144,18 +147,26 @@ def test_g2_zero_tilt_plane_equals_horizontal_ghi():
 def test_g3_offline_provider_specific_yield():
     """G3: the offline model at Jaipur returns a physical specific yield.
 
-    Annual irradiation 1649.57 kWh per square metre per year, specific
-    yield 1649.57 * 0.86 = 1418.63 kWh per kWp per year. The band is 1200
-    to 2000, and the value must equal irradiation times 0.86 within 1
-    percent.
+    Annual irradiation 1649.57 kWh per square metre per year. The specific
+    yield is the irradiation times the derate stack product, not the flat
+    0.86: 1649.57 * 0.81798 = 1349.32 kWh per kWp per year. The band is 1200
+    to 2000, and the value must equal irradiation times the stack product
+    within 1 percent. The stack product is below 0.86 because the flat ratio
+    was flattering the yield, so this is a drop against the old 1418.63.
     """
     resource = _offline_resource()
     specific = resource["specific_yield_kwh_per_kw"]
+    stack = resource["derate"]
 
     assert 1200.0 <= specific <= 2000.0, specific
 
-    expected = resource["annual_irradiation_kwh_m2"] * PERFORMANCE_RATIO
+    expected = resource["annual_irradiation_kwh_m2"] * stack["value"]
     assert abs(specific - expected) / specific <= 0.01
+
+    # The flat ratio is now only the fallback, and this stack did not use it.
+    assert stack["used_fallback"] is False
+    assert stack["value"] < PERFORMANCE_RATIO, stack["value"]
+    assert specific < resource["annual_irradiation_kwh_m2"] * PERFORMANCE_RATIO
 
     # The provider keeps the old key too, with the same corrected value.
     assert resource["annual_pv_yield_kwh_per_kw"] == specific
@@ -243,8 +254,12 @@ def test_g6_hand_computed_anchor():
     """G6: the arithmetic, to the digit.
 
     1000 square metres of usable roof at 200 W per square metre is 200
-    kWp. Plane insolation 1800 kWh per square metre per year, performance
-    ratio 0.86, so generation is 200 * 1800 * 0.86 = 309600 kWh per year.
+    kWp. Plane insolation 1800 kWh per square metre per year. BRIEF 0008
+    replaces the flat 0.86 with the derate stack product, 0.817985 at
+    Jaipur, so generation is 200 * 1800 * 0.817985 = 294474.58 kWh per
+    year. The old flat ratio gave 200 * 1800 * 0.86 = 309600 kWh, so the
+    stack drops the anchor by 4.88 percent. The drop is the honest
+    direction: the flat ratio was flattering the yield.
     """
     buildings = _synthetic_buildings(
         usable_m2=1000.0,
@@ -256,4 +271,10 @@ def test_g6_hand_computed_anchor():
     result, _ = analyze(buildings, LAT, LON, resource, detail_top_n=0)
 
     generation = float(result["annual_pv_generation_kwh"].iloc[0])
-    assert generation == 309600.0, generation
+    stack = site_derate_stack(LAT, LON, "offline")
+    expected = 200.0 * 1800.0 * stack["value"]
+    assert generation == pytest.approx(expected, rel=1e-12), (
+        generation,
+        expected,
+    )
+    assert expected < 200.0 * 1800.0 * PERFORMANCE_RATIO

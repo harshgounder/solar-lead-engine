@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 import math
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -10,10 +12,84 @@ import requests
 from shapely.affinity import translate
 from shapely.strtree import STRtree
 
-# D1. The one performance ratio. Labelled ASSUMPTION: it bundles wiring,
-# inverter, soiling, mismatch and temperature losses, and no source is named
-# for the value. Every generation path imports this and none repeats 0.86.
+# BRIEF 0008. The derate stack.
+#
+# One flat 0.86 used to carry every loss at once: temperature, soiling,
+# inverter efficiency and clipping, availability, wiring and mismatch. A flat
+# ratio is not wrong so much as unfalsifiable: no single term can be examined,
+# cited or corrected. This is the named replacement. Each term carries its
+# value, its unit, its source and its confidence, generation is the product of
+# the terms, and the record says which terms applied and which did not.
+#
+# The flat ratio survives in exactly one role: the explicit fallback when a
+# modelled term cannot be evaluated. The record then says a fallback was used
+# and names the terms that were missing.
 PERFORMANCE_RATIO = 0.86
+
+# SOURCED: the module datasheet coefficient the hazard research pinned:
+# minus 0.36 percent of module power per degree C of cell temperature.
+TEMPERATURE_COEFFICIENT_PER_C = -0.0036
+
+# ASSUMPTION: nominal operating cell temperature, degrees C.
+NOCT_C = 45.0
+NOCT_REFERENCE_IRRADIANCE_W_M2 = 800.0
+STC_CELL_TEMPERATURE_C = 25.0
+
+# ASSUMPTION: inverter conversion efficiency. No sourced figure exists.
+INVERTER_EFFICIENCY = 0.97
+
+# ASSUMPTION: design DC to AC ratio, and the ratio above which clipping
+# applies. Clipping is computed, not invented: the loss is the share of the
+# representative plane-of-array energy above the irradiance at which the array
+# reaches the inverter's AC rating, 1000 / ratio W per square metre.
+DC_AC_RATIO_ASSUMED = 1.25
+CLIPPING_THRESHOLD_DC_AC = 1.2
+
+# AGEING. One home for the annual degradation. core/placement.py and
+# core/economics.py both import it from here.
+AGEING_PER_YEAR = 0.005
+SYSTEM_LIFETIME_YEARS = 25
+
+# ERA5. SOURCED: Open-Meteo archive of ERA5, monthly mean of the hourly 2 m
+# air temperature over 09:00 to 17:00 IST, averaged over 2023 and 2024 for
+# Jaipur. This is the baked offline table; the live path fetches the same
+# series. It is data, not an invented coefficient.
+ERA5_MONTHLY_DAYTIME_AMBIENT_C = [
+    18.14, 23.85, 28.34, 33.74, 37.93, 35.62,
+    31.75, 30.23, 30.65, 31.46, 26.45, 20.52,
+]
+ERA5_AMBIENT_SOURCE = (
+    "ERA5 via Open-Meteo archive API, monthly mean 2 m air temperature "
+    "09:00 to 17:00 IST, Jaipur"
+)
+ERA5_ARCHIVE_URL = "https://archive-api.open-meteo.com/v1/archive"
+
+# The offline table serves this box around Jaipur. Outside it, and with no
+# live ERA5 data, the temperature term falls back rather than inventing an
+# ambient. The box is deliberately tight: a Jaipur climatology is not a
+# national one.
+JAIPUR_BBOX = (26.0, 28.0, 74.5, 77.5)
+
+_NOT_MODELLED = (
+    (
+        "soiling",
+        "no Jaipur soiling rate or dust magnitude was found; three research "
+        "runs returned NOT FOUND. The Rajasthan soil moisture and "
+        "evapotranspiration series from data.gov.in are the closest free "
+        "proxies and are not parsed here, so this term is 1.0 and the "
+        "generation number assumes clean panels",
+    ),
+    (
+        "hail",
+        "no hail frequency or module hail damage dataset is in the corpus, so "
+        "a hailstorm is not priced and the term is 1.0",
+    ),
+    (
+        "canopy",
+        "tree canopy is not in the corpus at all; no source exists for the "
+        "growth curve or the shading it casts, so the term is 1.0",
+    ),
+)
 
 
 # ---- merged from backend/app/engines/solar_engine.py ----
@@ -428,6 +504,488 @@ def calculate_shadow_loss(
     }
 
 
+# ---------------------------------------------------------------------------
+# THE DERATE STACK. Terms, each with value, unit, source and confidence.
+# ---------------------------------------------------------------------------
+
+def cell_temperature_c(ambient_c, poa_w_m2, noct_c=None):
+    """Cell temperature from ambient and plane-of-array irradiance.
+
+    Tcell = Tamb + ((NOCT - 20) / 800) * G. Units: ambient_c in degrees C,
+    poa_w_m2 in watts per square metre, result in degrees C. NOCT resolves at
+    call time so a changed constant is honoured.
+    """
+    if noct_c is None:
+        noct_c = NOCT_C
+    return (
+        float(ambient_c)
+        + ((float(noct_c) - 20.0) / NOCT_REFERENCE_IRRADIANCE_W_M2)
+        * float(poa_w_m2)
+    )
+
+
+def temperature_factor(cell_temp_c):
+    """Module power factor at a cell temperature, relative to STC.
+
+    The cited coefficient is minus 0.36 percent per degree C, so the factor is
+    1 + coefficient * (Tcell - 25). Units: cell_temp_c in degrees C, result a
+    ratio.
+    """
+    return (
+        1.0
+        + TEMPERATURE_COEFFICIENT_PER_C
+        * (float(cell_temp_c) - STC_CELL_TEMPERATURE_C)
+    )
+
+
+def availability_factor(saidi_hours_per_customer_year):
+    """Availability from the reliability source's SAIDI.
+
+    Availability = 1 - SAIDI / 8760. Units: outage hours per customer per year
+    in, a ratio out. Returns None when the source carries no SAIDI, which makes
+    the term fall back rather than assume a value.
+    """
+    if saidi_hours_per_customer_year is None:
+        return None
+    return max(0.0, 1.0 - float(saidi_hours_per_customer_year) / 8760.0)
+
+
+def clipping_factor(
+    poa_profile,
+    weights,
+    dc_ac_ratio=None,
+    threshold=None,
+):
+    """Clipping loss from the DC to AC ratio and the irradiance profile.
+
+    DC power is taken proportional to plane-of-array irradiance with STC at
+    1000 W per square metre, so the array reaches the inverter's AC rating at
+    1000 / ratio W per square metre. Above that the inverter clips. The loss is
+    the clipped share of the profile energy. Returns (factor, bit, loss). The
+    ratio and threshold resolve at call time so a changed constant is
+    honoured.
+    """
+    if dc_ac_ratio is None:
+        dc_ac_ratio = DC_AC_RATIO_ASSUMED
+    if threshold is None:
+        threshold = CLIPPING_THRESHOLD_DC_AC
+
+    ratio = float(dc_ac_ratio)
+    if ratio <= float(threshold):
+        return 1.0, False, 0.0
+
+    g_clip = 1000.0 / ratio
+    total = 0.0
+    clipped = 0.0
+    for g, w in zip(poa_profile, weights):
+        g = float(g)
+        w = float(w)
+        total += g * w
+        if g > g_clip:
+            clipped += (g - g_clip) * w
+
+    if total <= 0.0:
+        return 1.0, False, 0.0
+
+    loss = clipped / total
+    return 1.0 - loss, True, loss
+
+
+def _term(name, value, unit, source, confidence, modelled, note=""):
+    return {
+        "name": name,
+        "value": None if value is None else float(value),
+        "unit": unit,
+        "source": source,
+        "confidence": float(confidence),
+        "modelled": bool(modelled),
+        "note": note,
+    }
+
+
+def build_derate_stack(
+    *,
+    poa_profile=None,
+    ambient_profile=None,
+    weights=None,
+    availability_value=None,
+    availability_source=None,
+    availability_confidence=None,
+    ambient_source=None,
+    ambient_confidence=None,
+    dc_ac_ratio=None,
+    year=1,
+):
+    """Assemble the derate stack and its per-term evidence.
+
+    The stack is the product of the terms that can be modelled. The declared
+    NOT-modelled terms carry 1.0 and are named so the record never silently
+    assumes clean panels or no hail. If a modelled term cannot be evaluated,
+    the stack returns the flat PERFORMANCE_RATIO as an explicit fallback and
+    names the term that fell back.
+    """
+    if dc_ac_ratio is None:
+        dc_ac_ratio = DC_AC_RATIO_ASSUMED
+    evidence = {}
+    applied = []
+    fallbacks = []
+
+    # 1. TEMPERATURE. Modelled with a cited coefficient, the NOCT relation and
+    # ERA5 ambient.
+    temperature_value = None
+    temperature_note = ""
+    if (
+        poa_profile is not None
+        and ambient_profile is not None
+        and weights is not None
+        and len(poa_profile) > 0
+    ):
+        total = 0.0
+        weighted_energy = 0.0
+        weighted_cell = 0.0
+        for g, ambient, w in zip(poa_profile, ambient_profile, weights):
+            g = float(g)
+            ambient = float(ambient)
+            w = float(w)
+            cell = cell_temperature_c(ambient, g)
+            weighted_energy += temperature_factor(cell) * g * w
+            weighted_cell += cell * g * w
+            total += g * w
+        if total > 0.0:
+            temperature_value = weighted_energy / total
+            temperature_note = (
+                "energy-weighted cell temperature %.1f C, from the NOCT "
+                "relation and %s"
+                % (weighted_cell / total, ambient_source or "ambient")
+            )
+
+    if temperature_value is not None:
+        evidence["temperature"] = _term(
+            "temperature",
+            temperature_value,
+            "ratio",
+            "module datasheet coefficient -0.0036 per C; NOCT 45 C "
+            "ASSUMPTION; ambient " + str(ambient_source),
+            ambient_confidence if ambient_confidence is not None else 0.5,
+            True,
+            temperature_note,
+        )
+        applied.append("temperature")
+    else:
+        evidence["temperature"] = _term(
+            "temperature",
+            None,
+            "ratio",
+            "not evaluated: ambient or plane-of-array irradiation missing",
+            0.0,
+            False,
+            "fell back to the flat performance ratio",
+        )
+        fallbacks.append("temperature")
+
+    # 2. SOILING, 3. HAIL and 4. CANOPY. Declared NOT modelled. Value 1.0 and
+    # the reason is on the record, never omitted.
+    not_modelled = []
+    for name, reason in _NOT_MODELLED:
+        evidence[name] = _term(
+            name,
+            1.0,
+            "ratio",
+            "NOT MODELLED: " + reason,
+            0.0,
+            False,
+            reason,
+        )
+        not_modelled.append(name)
+
+    # 5. AGEING. One home for 0.005 per year, now a term in the stack.
+    age_value = (1.0 - AGEING_PER_YEAR) ** (max(1, int(year)) - 1)
+    evidence["ageing"] = _term(
+        "ageing",
+        age_value,
+        "ratio",
+        "ASSUMPTION: %.4f per year" % AGEING_PER_YEAR,
+        0.9,
+        True,
+        "year %d of %d" % (max(1, int(year)), SYSTEM_LIFETIME_YEARS),
+    )
+    applied.append("ageing")
+
+    # 6. INVERTER. Efficiency, a labelled ASSUMPTION.
+    evidence["inverter_efficiency"] = _term(
+        "inverter_efficiency",
+        INVERTER_EFFICIENCY,
+        "ratio",
+        "ASSUMPTION",
+        0.5,
+        True,
+        "inverter conversion efficiency",
+    )
+    applied.append("inverter_efficiency")
+
+    # 7. CLIPPING. Applies only when the DC to AC ratio exceeds the labelled
+    # threshold; the record says whether it bit.
+    if poa_profile is not None and weights is not None and len(poa_profile) > 0:
+        clip_value, clipped, clip_loss = clipping_factor(
+            poa_profile, weights, dc_ac_ratio
+        )
+        evidence["clipping"] = _term(
+            "clipping",
+            clip_value,
+            "ratio",
+            "ASSUMPTION: DC/AC %.2f, clipping above %.2f"
+            % (float(dc_ac_ratio), CLIPPING_THRESHOLD_DC_AC),
+            0.4,
+            True,
+            "clipping %s, clipped energy share %.4f"
+            % ("bit" if clipped else "did not bite", clip_loss),
+        )
+        applied.append("clipping")
+    else:
+        evidence["clipping"] = _term(
+            "clipping",
+            None,
+            "ratio",
+            "not evaluated: plane-of-array profile missing",
+            0.0,
+            False,
+            "fell back to the flat performance ratio",
+        )
+        fallbacks.append("clipping")
+
+    # 8. AVAILABILITY. Read from the reliability source, never a constant.
+    if availability_value is not None:
+        evidence["availability"] = _term(
+            "availability",
+            availability_value,
+            "ratio",
+            str(availability_source or "data/reliability.json"),
+            availability_confidence
+            if availability_confidence is not None
+            else 0.3,
+            True,
+            "availability = 1 - SAIDI / 8760 from the reliability source",
+        )
+        applied.append("availability")
+    else:
+        evidence["availability"] = _term(
+            "availability",
+            None,
+            "ratio",
+            "not evaluated: reliability source carries no SAIDI",
+            0.0,
+            False,
+            "fell back to the flat performance ratio",
+        )
+        fallbacks.append("availability")
+
+    if fallbacks:
+        value = PERFORMANCE_RATIO
+    else:
+        value = 1.0
+        for name in applied:
+            value *= evidence[name]["value"]
+
+    return {
+        "value": float(value),
+        "unit": "ratio",
+        "used_fallback": bool(fallbacks),
+        "applied": applied,
+        "not_modelled": not_modelled,
+        "fallbacks": fallbacks,
+        "evidence": evidence,
+    }
+
+
+_AMBIENT_CACHE: dict = {}
+_RELIABILITY_CACHE: dict | None = None
+
+
+def _within_jaipur(latitude, longitude):
+    lat_min, lat_max, lon_min, lon_max = JAIPUR_BBOX
+    return (
+        lat_min <= float(latitude) <= lat_max
+        and lon_min <= float(longitude) <= lon_max
+    )
+
+
+def _fetch_era5_monthly_ambient(latitude, longitude, timeout=20):
+    """Live ERA5 monthly daytime ambient, in degrees C, or None.
+
+    Two full calendar years are averaged so each monthly value is a
+    climatology, not one season. Only 09:00 to 17:00 samples are used because
+    that is the window whose cell temperature the derate needs.
+    """
+    import datetime
+
+    end_year = datetime.date.today().year - 1
+    start_year = end_year - 1
+    response = requests.get(
+        ERA5_ARCHIVE_URL,
+        params={
+            "latitude": latitude,
+            "longitude": longitude,
+            "start_date": "%d-01-01" % start_year,
+            "end_date": "%d-12-31" % end_year,
+            "hourly": "temperature_2m",
+            "timezone": "Asia/Kolkata",
+        },
+        timeout=timeout,
+    )
+    response.raise_for_status()
+    hourly = response.json().get("hourly", {})
+    stamps = hourly.get("time", [])
+    values = hourly.get("temperature_2m", [])
+    buckets = {month: [] for month in range(1, 13)}
+    for stamp, value in zip(stamps, values):
+        if value is None:
+            continue
+        month = int(stamp[5:7])
+        hour = int(stamp[11:13])
+        if 9 <= hour <= 17:
+            buckets[month].append(float(value))
+    if any(not buckets[month] for month in range(1, 13)):
+        return None
+    return [sum(buckets[m]) / len(buckets[m]) for m in range(1, 13)]
+
+
+def era5_monthly_ambient_c(latitude, longitude, data_mode="real"):
+    """Monthly daytime ambient in degrees C, with its source and confidence.
+
+    The live ERA5 archive is tried in real mode. Offline, and on any network
+    failure, the baked Jaipur ERA5 table serves the Jaipur box. Anywhere else
+    with no live data returns None, so the temperature term falls back rather
+    than invent an ambient.
+    """
+    key = (round(float(latitude), 3), round(float(longitude), 3), data_mode)
+    if key in _AMBIENT_CACHE:
+        return _AMBIENT_CACHE[key]
+
+    result = None
+    if data_mode != "offline":
+        try:
+            monthly = _fetch_era5_monthly_ambient(latitude, longitude)
+            if monthly is not None:
+                result = (
+                    monthly,
+                    ERA5_AMBIENT_SOURCE + ", live fetch",
+                    0.7,
+                )
+        except Exception:
+            result = None
+
+    if result is None and _within_jaipur(latitude, longitude):
+        result = (list(ERA5_MONTHLY_DAYTIME_AMBIENT_C), ERA5_AMBIENT_SOURCE, 0.6)
+
+    _AMBIENT_CACHE[key] = result
+    return result
+
+
+def reliability_default_profile():
+    """The default reliability profile from data/reliability.json.
+
+    One home for the availability source. The output carries the source and
+    confidence fields the derate evidence records.
+    """
+    global _RELIABILITY_CACHE
+    if _RELIABILITY_CACHE is None:
+        path = Path(__file__).resolve().parents[1] / "data" / "reliability.json"
+        try:
+            document = json.loads(path.read_text(encoding="utf-8"))
+        except Exception:
+            document = {}
+        profile = document.get("default", {})
+        if not profile:
+            profile = {
+                "saidi_hours_per_customer_year": 12,
+                "source": "configured_default",
+                "confidence": 0.3,
+            }
+        _RELIABILITY_CACHE = profile
+    return _RELIABILITY_CACHE
+
+
+_SITE_DERATE_CACHE: dict = {}
+
+
+def site_derate_stack(
+    latitude,
+    longitude,
+    data_mode="offline",
+    availability_value=None,
+    availability_source=None,
+    availability_confidence=None,
+):
+    """The site's derate stack, cached per location and data mode.
+
+    The temperature and clipping terms read the representative plane-of-array
+    profile from pvlib clearsky; the availability term reads
+    data/reliability.json unless the caller supplies a resolved profile.
+    """
+    key = (
+        round(float(latitude), 3),
+        round(float(longitude), 3),
+        data_mode,
+        None if availability_value is None else round(float(availability_value), 6),
+        TEMPERATURE_COEFFICIENT_PER_C,
+        NOCT_C,
+        INVERTER_EFFICIENCY,
+        DC_AC_RATIO_ASSUMED,
+        CLIPPING_THRESHOLD_DC_AC,
+        AGEING_PER_YEAR,
+    )
+    if key in _SITE_DERATE_CACHE:
+        return _SITE_DERATE_CACHE[key]
+
+    times, solar_position, clearsky = representative_times(latitude, longitude)
+    optimum = optimize_panel_angle(solar_position, clearsky)
+    poa, _, _ = plane_of_array(
+        optimum["tilt_deg"], optimum["azimuth_deg"], solar_position, clearsky
+    )
+
+    month_days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    weights = [month_days[timestamp.month - 1] for timestamp in times]
+
+    ambient = era5_monthly_ambient_c(latitude, longitude, data_mode)
+    if ambient is not None:
+        ambient_monthly, ambient_source, ambient_confidence = ambient
+        ambient_profile = [
+            ambient_monthly[timestamp.month - 1] for timestamp in times
+        ]
+    else:
+        ambient_source = None
+        ambient_confidence = None
+        ambient_profile = None
+
+    if availability_value is None:
+        profile = reliability_default_profile()
+        availability_value = availability_factor(
+            profile.get("saidi_hours_per_customer_year")
+        )
+        availability_source = profile.get("source")
+        availability_confidence = profile.get("confidence")
+
+    stack = build_derate_stack(
+        poa_profile=list(poa.values),
+        ambient_profile=ambient_profile,
+        weights=weights,
+        availability_value=availability_value,
+        availability_source=availability_source,
+        availability_confidence=availability_confidence,
+        ambient_source=ambient_source,
+        ambient_confidence=ambient_confidence,
+    )
+    stack["site"] = {
+        "latitude": float(latitude),
+        "longitude": float(longitude),
+        "optimal_tilt_deg": optimum["tilt_deg"],
+        "optimal_azimuth_deg": optimum["azimuth_deg"],
+        "data_mode": data_mode,
+    }
+    _SITE_DERATE_CACHE[key] = stack
+    return stack
+
+
 def analyze(
     buildings,
     latitude,
@@ -525,6 +1083,17 @@ def analyze(
             1e-9
         )
     )
+
+    # BRIEF 0008. The product of the derate terms replaces the flat ratio.
+    # The resource provider attaches its stack; a bare resource dict (a test
+    # fixture, for example) gets the site stack computed here. The stack value
+    # is the flat fallback only when a modelled term could not be evaluated.
+    derate_block = (
+        resource.get("derate") if isinstance(resource, dict) else None
+    )
+    if not derate_block or not derate_block.get("value"):
+        derate_block = site_derate_stack(latitude, longitude, "offline")
+    derate_value = float(derate_block["value"])
 
     for index, building in (
         buildings.iterrows()
@@ -662,15 +1231,15 @@ def analyze(
         # module of efficiency 0.20 occupies 1 / 0.20 square metres per
         # kWp, so usable_area * 0.20 is the installed kWp, the same
         # pv_capacity_kw that building_engine computes separately. One kWp
-        # on a plane receiving I kWh per square metre per year, with a
-        # performance ratio of 0.86, produces I * 0.86 kWh per year.
-        # Therefore annual generation in kWh per year is
-        # pv_capacity_kw * I * 0.86. The 0.20 appears once, inside the
-        # kWp, and must not appear again.
+        # on a plane receiving I kWh per square metre per year produces
+        # I times the derate stack product kWh per year. Therefore annual
+        # generation in kWh per year is pv_capacity_kw * I * derate, where
+        # derate is the product of the named terms. The 0.20 appears once,
+        # inside the kWp, and must not appear again.
         annual_generation = (
             pv_capacity
             * solar_irradiation
-            * PERFORMANCE_RATIO
+            * derate_value
         )
 
         rows.append({
@@ -745,7 +1314,13 @@ def analyze(
                     annual_generation
                 ),
 
+            "derate":
+                derate_block,
+
             "shadow_method":
+                shadow_method,
+
+            "shading_basis":
                 shadow_method
         })
 
@@ -769,17 +1344,27 @@ class SolarResourceProvider:
         data_mode: str = "real"
     ) -> dict[str, Any]:
 
+        # BRIEF 0008. The named derate stack. Its product replaces the flat
+        # ratio in every path, and it is attached to the record so the caller
+        # can state the applied and NOT-modelled terms.
+        stack = site_derate_stack(latitude, longitude, data_mode)
+        derate_value = float(stack["value"])
+
         if data_mode == "offline":
             return self._offline(
                 latitude,
-                longitude
+                longitude,
+                stack,
+                derate_value
             )
 
         try:
 
             result = self._pvgis(
                 latitude,
-                longitude
+                longitude,
+                stack,
+                derate_value
             )
 
             if result is not None:
@@ -792,7 +1377,9 @@ class SolarResourceProvider:
 
             result = self._nasa_power(
                 latitude,
-                longitude
+                longitude,
+                stack,
+                derate_value
             )
 
             if result is not None:
@@ -803,13 +1390,17 @@ class SolarResourceProvider:
 
         return self._offline(
             latitude,
-            longitude
+            longitude,
+            stack,
+            derate_value
         )
 
     def _pvgis(
         self,
         latitude,
-        longitude
+        longitude,
+        stack=None,
+        derate_value=PERFORMANCE_RATIO
     ):
 
         url = (
@@ -843,17 +1434,24 @@ class SolarResourceProvider:
 
         data = response.json()
 
-        return self._parse_pvgis(
+        result = self._parse_pvgis(
             data,
             latitude,
-            longitude
+            longitude,
+            derate_value
         )
+
+        if result is not None and stack is not None:
+            result["derate"] = stack
+
+        return result
 
     def _parse_pvgis(
         self,
         data: dict[str, Any],
         latitude: float | None = None,
-        longitude: float | None = None
+        longitude: float | None = None,
+        derate_value: float = PERFORMANCE_RATIO
     ) -> dict[str, Any] | None:
         """
         Parse a PVGIS JSON payload. Separate from the request so the shape
@@ -861,7 +1459,9 @@ class SolarResourceProvider:
 
         PVGIS returns E_d in kWh per square metre per DAY and E_y in kWh
         per kWp per YEAR, with peakpower pinned to 1. The annual plane
-        insolation is therefore E_d * 365, not E_d alone.
+        insolation is therefore E_d * 365, not E_d alone. E_y already
+        carries PVGIS's own losses, so it passes through as the specific
+        yield and the derate stack is not applied a second time.
         """
 
         outputs = (
@@ -895,12 +1495,12 @@ class SolarResourceProvider:
 
         if daily_irradiation is None:
             # E_y is the annual yield per kWp, taken up to the plane in
-            # kWh per square metre via the performance ratio:
-            # kWp * I * 0.86. Invert it to recover I in kWh per square
-            # metre per year.
+            # kWh per square metre via the derate stack product. Invert it
+            # to recover I in kWh per square metre per year. E_d is present
+            # on a normal PVGIS response, so this path is rarely taken.
             annual_irradiation = (
                 float(annual_energy)
-                / PERFORMANCE_RATIO
+                / float(derate_value)
             )
         else:
             annual_irradiation = (
@@ -938,7 +1538,9 @@ class SolarResourceProvider:
     def _nasa_power(
         self,
         latitude,
-        longitude
+        longitude,
+        stack=None,
+        derate_value=PERFORMANCE_RATIO
     ):
 
         url = (
@@ -1031,18 +1633,18 @@ class SolarResourceProvider:
             # Specific yield is kWh per kWp per year. The module
             # efficiency is already inside it: one kWp on the plane
             # receives annual_irradiation kWh per square metre per year
-            # and the 0.86 performance ratio turns that into kWh per kWp.
+            # and the derate stack product turns that into kWh per kWp.
             # Do not multiply by 0.20 a second time.
             "annual_pv_yield_kwh_per_kw":
                 float(
                     annual_irradiation
-                    * PERFORMANCE_RATIO
+                    * derate_value
                 ),
 
             "specific_yield_kwh_per_kw":
                 float(
                     annual_irradiation
-                    * PERFORMANCE_RATIO
+                    * derate_value
                 ),
 
             "source":
@@ -1050,6 +1652,9 @@ class SolarResourceProvider:
 
             "confidence":
                 0.78,
+
+            "derate":
+                stack,
 
             "latitude":
                 latitude,
@@ -1061,7 +1666,9 @@ class SolarResourceProvider:
     def _offline(
         self,
         latitude,
-        longitude
+        longitude,
+        stack=None,
+        derate_value=PERFORMANCE_RATIO
     ):
 
         latitude_factor = (
@@ -1109,18 +1716,18 @@ class SolarResourceProvider:
             # Specific yield is kWh per kWp per year. The module
             # efficiency is already inside it: one kWp on the plane
             # receives annual_irradiation kWh per square metre per year
-            # and the 0.86 performance ratio turns that into kWh per kWp.
+            # and the derate stack product turns that into kWh per kWp.
             # Do not multiply by 0.20 a second time.
             "annual_pv_yield_kwh_per_kw":
                 float(
                     annual_irradiation
-                    * PERFORMANCE_RATIO
+                    * derate_value
                 ),
 
             "specific_yield_kwh_per_kw":
                 float(
                     annual_irradiation
-                    * PERFORMANCE_RATIO
+                    * derate_value
                 ),
 
             "source":
@@ -1128,6 +1735,9 @@ class SolarResourceProvider:
 
             "confidence":
                 0.35,
+
+            "derate":
+                stack,
 
             "latitude":
                 latitude,

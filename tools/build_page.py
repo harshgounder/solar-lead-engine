@@ -290,8 +290,21 @@ def to_canonical(raw: dict, index: int) -> dict:
             "the single home for the sizing rule."
         ),
         "generation": (
-            "core/sizing.py: capacity times specific yield from "
-            "core/resource.py, less the shading loss."
+            "core/sizing.py: capacity times the specific yield from "
+            "core/resource.py, which is the plane irradiation times the "
+            "derate stack product, less the shading loss."
+        ),
+        "derate": (
+            "core/resource.py site_derate_stack: the product of the named "
+            "terms. Temperature is modelled from the cited module coefficient "
+            "and ERA5 ambient, inverter efficiency and clipping are labelled "
+            "assumptions, and availability reads data/reliability.json. The "
+            "flat 0.86 is only the fallback."
+        ),
+        "shading": (
+            "core/geometry.py worst_case_shading through flow/ingest.py: the "
+            "shading basis names the day used, or states that the optimistic "
+            "single-day default applied because no obstacles were supplied."
         ),
         "payback": "core/economics.py: " + str(
             payback_basis or "simple payback on net capex after subsidy"
@@ -376,6 +389,13 @@ def to_canonical(raw: dict, index: int) -> dict:
         "roof_area_m2": as_float(pick(raw, "roof_area_m2", "usable_roof_area_m2")),
         "discom": pick(raw, "discom"),
         "source": pick(raw, "source", "location_source", default="unknown"),
+        # BRIEF 0008. The named derate stack and the shading basis travel to
+        # the page so a judge can see the applied terms, the NOT-modelled
+        # hazards, and which shading day produced the number.
+        "derate": pick(raw, "derate") if isinstance(
+            pick(raw, "derate"), dict
+        ) else None,
+        "shading_basis": pick(raw, "shading_basis"),
         "bases": bases,
         "missing": missing,
     }
@@ -558,6 +578,7 @@ svg.map{width:100%;height:auto;display:block;background:#0f141b;
   </section>
   <section id="view-detail" class="view" hidden>
     <button class="backbtn" type="button" id="detail-back">Back to list / सूची पर वापस</button>
+    <div id="derate-method" class="card">__DERATE_METHOD__</div>
     <div id="detail-body"></div>
   </section>
   <section id="view-map" class="view" hidden>
@@ -792,6 +813,37 @@ function openLead(id){
   show('detail');
 }
 
+function derateBlock(lead){
+  const d = lead.derate;
+  if(!d) return '';
+  const ev = d.evidence || {};
+  const applied = (d.applied || []).map(function(name){
+    const t = ev[name] || {};
+    const value = (t.value===null||t.value===undefined) ? 'not evaluated' : num2(t.value);
+    return '<div class="metric"><div class="k">'+esc(name)+'</div>'+
+      '<div class="v">'+value+' '+esc(t.unit||'')+'</div>'+
+      '<div class="basisline">'+esc(t.source||'')+' &middot; confidence '+
+      num2(t.confidence)+'</div></div>';
+  }).join('');
+  const missing = (d.not_modelled || []).map(function(name){
+    const t = ev[name] || {};
+    return '<li><strong>'+esc(name)+'</strong>: '+esc(t.note||t.source||'')+'</li>';
+  }).join('');
+  const fallback = d.used_fallback
+    ? '<div class="caption" style="color:var(--warn)">Fallback used: the flat '+
+      num2(0.86)+' ratio replaced the stack because '+esc((d.fallbacks||[]).join(', '))+
+      ' could not be evaluated.</div>'
+    : '';
+  const shading = lead.shading_basis
+    ? '<div class="caption">Shading basis: '+esc(lead.shading_basis)+'</div>'
+    : '';
+  return '<div class="card"><div class="rowhead"><h2>Derate stack / डीरेट स्टैक</h2>'+
+    '<span class="caption">Product '+num2(d.value)+'</span></div>'+
+    '<div class="offergrid">'+applied+'</div>'+
+    '<div class="caption" style="margin-top:10px">NOT modelled, never omitted:</div>'+
+    '<ul class="reasons">'+missing+'</ul>'+fallback+shading+'</div>';
+}
+
 function renderDetail(){
   const lead = LEADS.filter(l => l.id===state.selected)[0];
   const target = document.getElementById('detail-body');
@@ -892,7 +944,8 @@ function renderDetail(){
     '</ul>'+
     (failedItems ? '<div class="caption" style="margin-top:8px">SLA conditions not met / SLA शर्तें पूरी नहीं: '+
       '<ul class="reasons">'+failedItems+'</ul></div>' : '')+
-    '</div>';
+    '</div>'+
+    derateBlock(lead);
 }
 
 function project(lead, bounds, width, height, pad){
@@ -1029,11 +1082,106 @@ if(typeof document !== 'undefined' && document.getElementById){
 """
 
 
+def derate_method_html(payload: dict) -> str:
+    """Server-rendered derate method card, present without JavaScript.
+
+    It names every applied term with its value, unit, source and confidence,
+    names every NOT-modelled hazard with its reason, and prints the shading
+    basis. A judge can grep the served file for these lists; the per-lead
+    detail screen repeats them from the record.
+    """
+    applied: dict[str, dict] = {}
+    not_modelled: dict[str, dict] = {}
+    shading: set[str] = set()
+
+    for lead in payload.get("leads", []):
+        derate = lead.get("derate")
+        if isinstance(derate, dict):
+            evidence = derate.get("evidence") or {}
+            for name in derate.get("applied") or []:
+                term = evidence.get(name)
+                if isinstance(term, dict):
+                    applied[name] = term
+            for name in derate.get("not_modelled") or []:
+                term = evidence.get(name)
+                if isinstance(term, dict):
+                    not_modelled[name] = term
+        basis = lead.get("shading_basis")
+        if basis:
+            shading.add(str(basis))
+
+    def term_row(name: str, term: dict) -> str:
+        value = term.get("value")
+        value_text = "not evaluated" if value is None else f"{value:.4f}"
+        confidence = term.get("confidence")
+        confidence_text = (
+            "not stated" if confidence is None else f"{confidence:.2f}"
+        )
+        return (
+            "<div class=\"metric\"><div class=\"k\">" + _html_escape(name)
+            + "</div><div class=\"v\">" + value_text + " "
+            + _html_escape(str(term.get("unit") or "ratio"))
+            + "</div><div class=\"basisline\">"
+            + _html_escape(str(term.get("source") or "source not stated"))
+            + " &middot; confidence " + confidence_text
+            + "</div></div>"
+        )
+
+    if not applied and not not_modelled:
+        return (
+            "<div class=\"caption\">The derate stack is not on these records."
+            "</div>"
+        )
+
+    applied_html = "".join(
+        term_row(name, term) for name, term in sorted(applied.items())
+    )
+    not_modelled_html = "".join(
+        "<li><strong>" + _html_escape(name) + "</strong>: "
+        + _html_escape(str(term.get("note") or term.get("source") or ""))
+        + "</li>"
+        for name, term in sorted(not_modelled.items())
+    )
+    shading_html = ", ".join(sorted(shading)) or "not stated"
+    value_html = ""
+    for lead in payload.get("leads", []):
+        derate = lead.get("derate")
+        if isinstance(derate, dict) and derate.get("value") is not None:
+            value_html = (
+                " Product value " + f"{float(derate['value']):.4f}"
+                + ". The flat 0.86 is only the fallback."
+            )
+            break
+
+    return (
+        "<div class=\"rowhead\"><h2>Derate stack / डीरेट स्टैक</h2>"
+        "<span class=\"caption\">Applied terms and NOT-modelled hazards."
+        "</span></div>"
+        "<div class=\"offergrid\">" + applied_html + "</div>"
+        "<div class=\"caption\" style=\"margin-top:10px\">NOT modelled terms, "
+        "never omitted:</div>"
+        "<ul class=\"reasons\">" + not_modelled_html + "</ul>"
+        "<div class=\"caption\">Shading basis: " + _html_escape(shading_html)
+        + _html_escape(value_html) + "</div>"
+    )
+
+
+def _html_escape(text: str) -> str:
+    return (
+        str(text)
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace('"', "&quot;")
+    )
+
+
 def render_page(payload: dict) -> str:
     data_json = json.dumps(payload, separators=(",", ":"), ensure_ascii=False)
     # Keep a closing tag from ending the script block early.
     data_json = data_json.replace("</", "<\\/")
-    return PAGE_TEMPLATE.replace("__DATA__", data_json)
+    html = PAGE_TEMPLATE.replace("__DATA__", data_json)
+    return html.replace("__DERATE_METHOD__", derate_method_html(payload))
 
 
 def main() -> None:

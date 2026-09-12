@@ -43,7 +43,12 @@ import sys
 import numpy as np
 
 from core.economics import capex_per_kw
-from core.resource import PERFORMANCE_RATIO
+from core.resource import (
+    AGEING_PER_YEAR,
+    PERFORMANCE_RATIO,
+    SYSTEM_LIFETIME_YEARS,
+    site_derate_stack,
+)
 
 # ---------------------------------------------------------------------------
 # CONFIGURATION. Every value is labelled SOURCED or ASSUMPTION.
@@ -70,11 +75,14 @@ ALBEDO = 0.20
 # keyed by segment (residential 64000, commercial/industrial 55000). Both
 # values are ASSUMPTION and a price check is owed.
 # D1. The one performance ratio now has one home,
-# core/resource.PERFORMANCE_RATIO at 0.86. It used to be 0.80 here.
+# core/resource.PERFORMANCE_RATIO at 0.86, and survives only as the explicit
+# fallback of the BRIEF 0008 derate stack. Every generation path reads the
+# stack product, core/resource.site_derate_stack, not the flat ratio.
 MODULE_W = 545                     # Wp, a current mainstream module
 MODULE_AREA_M2 = 2.58              # m2 per module
-DEGRADATION = 0.005                # per year
-LIFETIME_YR = 25
+# BRIEF 0008. Degradation now has one home in the derate stack.
+DEGRADATION = AGEING_PER_YEAR      # per year
+LIFETIME_YR = SYSTEM_LIFETIME_YEARS
 
 # SOURCED: PM Surya Ghar CFA bands.
 CFA_BANDS = [(1, 30000), (2, 60000), (3, 78000)]   # (kW_threshold, Rs)
@@ -345,17 +353,14 @@ def economics(kw, tilt, surf_az, lat, ghi_d, dni_d, dhi_d, segment,
     # specific yield: kWh per kW per year.
     #   insolation (kWh/m2/day) * 365 days = kWh/m2/yr on the plane
     #   / 1000 W per kW * module efficiency (W per m2) = kWh per kW
-    #   * performance ratio
+    #   * the derate stack product
     # A module's kW rating is defined at STC, 1000 W/m2. So 1 kW occupies
     # exactly 1000/w_per_m2 m2, and (efficiency x area_per_kw) = 1 by
     # construction. The specific yield therefore reduces to the annual plane
-    # insolation times the performance ratio. Derivation:
-    #   energy per m2 per year = insolation_annual x efficiency
-    #   per kW                  = that x area_per_kw
-    #                           = insolation_annual x (eff x area_per_kw)
-    #                           = insolation_annual x 1
-    #   alternating current      = x PR
-    specific_yield = this_insol * 365.0 * PERFORMANCE_RATIO
+    # insolation times the derate stack product, the named replacement for the
+    # flat ratio. BRIEF 0008.
+    derate_value = float(site_derate_stack(lat, JAIPUR_LON, "offline")["value"])
+    specific_yield = this_insol * 365.0 * derate_value
     annual_kwh = specific_yield * kw
 
     gross = kw * capex_per_kw(segment)
@@ -446,7 +451,11 @@ def main():
     # Indian rooftop systems deliver roughly 1400 to 1700 kWh per kW per year.
     # A figure outside 1200 to 2000 is a unit or efficiency error, not a
     # finding, so refuse it here rather than print it.
-    sy_check = insol_opt * 365.0 * PERFORMANCE_RATIO
+    sy_check = (
+        insol_opt
+        * 365.0
+        * float(site_derate_stack(JAIPUR_LAT, JAIPUR_LON, "offline")["value"])
+    )
     if not (1200.0 <= sy_check <= 2000.0):
         print(f'\nPLAUSIBILITY GATE FAILED: implied specific yield '
               f'{sy_check:.0f} kWh/kW/yr, expected 1200 to 2000 for India.')
@@ -555,10 +564,14 @@ def main():
         'latitude': JAIPUR_LAT, 'textbook_rule_tilt_deg': round(JAIPUR_LAT),
     }
 
+    _derate = site_derate_stack(JAIPUR_LAT, JAIPUR_LON, "offline")
     print("\n" + '=' * 78)
     print("ASSUMPTIONS this report rests on. Attack these first.")
     print(f"  albedo {ALBEDO} ASSUMPTION              "
-          f"performance ratio {PERFORMANCE_RATIO} ASSUMPTION")
+          f"derate stack product {_derate['value']:.4f} (flat ratio "
+          f"{PERFORMANCE_RATIO} is the fallback only)")
+    print(f"  derate applied {', '.join(_derate['applied'])}; NOT modelled "
+          f"{', '.join(_derate['not_modelled'])}")
     print(f"  module cost residential Rs {capex_per_kw('residential')}/kW, "
           f"commercial and industrial Rs {capex_per_kw('commercial')}/kW "
           f"ASSUMPTION   "
