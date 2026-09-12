@@ -148,8 +148,13 @@ MESSAGES: dict[str, dict[str, str]] = {
             "Our recommendation: *{recommendation}*\n{rationale}"
         ),
         "ask_consent": (
-            "Shall I connect you with our nearest certified installer for a free "
-            "site visit and a firm quote?\n1. Yes, please\n2. Not right now"
+            "Before we begin: to give you a solar estimate I will need to "
+            "process the details you send me (your PIN code, roof and bill "
+            "details). Shall I continue?\n1. Yes, please\n2. Not right now"
+        ),
+        "consent_refused": (
+            "No problem. I will not save any of your details and will not "
+            "contact you. If you change your mind, reply *RESTART*."
         ),
         "routed": (
             "Done. *{partner}* will contact you within {sla_hours} hours.\n"
@@ -274,8 +279,13 @@ MESSAGES: dict[str, dict[str, str]] = {
             "हमारी सलाह: *{recommendation}*\n{rationale}"
         ),
         "ask_consent": (
-            "क्या मैं आपको हमारे नज़दीकी प्रमाणित इंस्टॉलर से जोड़ दूँ? "
-            "साइट विज़िट मुफ़्त है।\n1. हाँ, ज़रूर\n2. अभी नहीं"
+            "शुरू करने से पहले: सोलर अनुमान देने के लिए मैं आपकी भेजी जानकारी "
+            "(पिन कोड, छत और बिल का विवरण) संसाधित करूँगा। क्या मैं आगे बढ़ूँ?\n"
+            "1. हाँ, ज़रूर\n2. अभी नहीं"
+        ),
+        "consent_refused": (
+            "कोई बात नहीं। मैं आपकी कोई जानकारी नहीं रखूँगा और संपर्क नहीं करूँगा। "
+            "मन बदलें तो *RESTART* लिखें।"
         ),
         "routed": (
             "हो गया। *{partner}* आपसे {sla_hours} घंटे के भीतर संपर्क करेंगे।\n"
@@ -885,11 +895,22 @@ def handle_message(
 
     if stripped in CMD_CHECK_AGAIN and session["state"] == DROPPED:
         language = session.get("language") or DEFAULT_LANGUAGE
+        had_consent = (
+            session.get("context") or {}
+        ).get("consent_given") is True
         session = _new_session(phone)
         session["language"] = language
-        session["state"] = ASK_SEGMENT
+        # Do not walk a consent-refused session into data collection; send it
+        # back to the consent gate instead. A drop after consent resumes at
+        # the point that produced the drop.
+        if had_consent:
+            session["state"] = ASK_SEGMENT
+            store.save_session(session)
+            return _emit(session, _msg(t(language, "ask_segment")),
+                         ASK_SEGMENT)
+        session["state"] = ASK_CONSENT
         store.save_session(session)
-        return _emit(session, _msg(t(language, "ask_segment")), ASK_SEGMENT)
+        return _emit(session, _msg(t(language, "ask_consent")), ASK_CONSENT)
 
     if stripped in CMD_OWNER_OK and session["state"] == DROPPED:
         context["owned_roof"] = True
@@ -971,7 +992,10 @@ def _h_language(session, text, stripped, media_url, media_type, config):
         return _retry(session, "ask_language", session.get("language", DEFAULT_LANGUAGE))
 
     session["language"] = language
-    return _advance(session, ASK_SEGMENT, _msg(t(language, "ask_segment")))
+    # W3. Consent comes before any personal field is collected. Under the
+    # DPDP Act the notice and purpose come first, so this is the second
+    # question, immediately after the language choice.
+    return _advance(session, ASK_CONSENT, _msg(t(language, "ask_consent")))
 
 
 def _h_segment(session, text, stripped, media_url, media_type, config):
@@ -1127,26 +1151,35 @@ def _h_photo(session, text, stripped, media_url, media_type, config):
 
 
 def _h_consent(session, text, stripped, media_url, media_type, config):
+    """W3. The front-door consent gate, before any personal field is asked.
+
+    A refusal ends the session at once. No lead is created and no personal
+    field has been captured, which is the DPDP requirement that notice and
+    purpose come before collection.
+    """
     language = session["language"]
     answer = _is_yes(stripped)
 
     if answer is None:
         return _retry(session, "ask_consent", language)
 
-    lead_id = session.get("lead_id")
-    lead = store.get_lead(lead_id) if lead_id else None
-    context = session["context"]
-
     if answer is False:
-        session["state"] = PARKED
+        session["context"]["consent_given"] = False
+        session["state"] = DROPPED
         store.save_session(session)
-        store.record_event("consent_declined", lead_id=lead_id,
-                           phone=session["phone"])
-        if lead:
-            lead["status"] = "nurture"
-            store.upsert_lead(lead)
-        return _emit(session, _msg(t(language, "declined", lead_id=lead_id)),
-                     PARKED, terminal=True)
+        store.record_event("consent_declined", phone=session["phone"])
+        return _emit(session, _msg(t(language, "consent_refused")),
+                     DROPPED, terminal=True)
+
+    session["context"]["consent_given"] = True
+    store.record_event("consent_given", phone=session["phone"])
+    return _advance(session, ASK_SEGMENT, _msg(t(language, "ask_segment")))
+
+
+def _route_lead(session, context, lead_id) -> str:
+    """Route a consented, qualified lead and return the final message."""
+    language = session["language"]
+    lead = store.get_lead(lead_id) if lead_id else None
 
     routing = partner_engine.route_lead(
         lead_id=lead_id,
@@ -1162,21 +1195,14 @@ def _h_consent(session, text, stripped, media_url, media_type, config):
         lead["partner_id"] = routing.get("partner_id")
         store.upsert_lead(lead)
 
-    session["state"] = DONE
-    store.save_session(session)
-
     if not routing["routed"]:
-        return _emit(session, _msg(t(
-            language, "no_partner",
-            pincode=context.get("pincode"), lead_id=lead_id
-        )), DONE, terminal=True)
+        return t(language, "no_partner",
+                 pincode=context.get("pincode"), lead_id=lead_id)
 
-    return _emit(session, _msg(t(
-        language, "routed",
-        partner=routing["partner_name"],
-        sla_hours=int(routing["contact_sla_hours"]),
-        lead_id=lead_id,
-    )), DONE, terminal=True)
+    return t(language, "routed",
+             partner=routing["partner_name"],
+             sla_hours=int(routing["contact_sla_hours"]),
+             lead_id=lead_id)
 
 
 # ------------------------- offer construction ------------------------
@@ -1314,12 +1340,16 @@ def _build_and_send_offer(session, ack: str, config: FlowConfig) -> Reply:
     offer_text = _render_offer(language, segment, offer, tariff,
                                annual_generation, config)
 
-    session["state"] = ASK_CONSENT
+    # Consent was given at the front door, so a qualified lead is routed as
+    # soon as the offer is presented. No second consent question is asked.
+    routing_text = _route_lead(session, context, lead_id)
+
+    session["state"] = DONE
     session["context"] = context
     store.save_session(session)
 
-    return _emit(session, _msg(ack, offer_text, t(language, "ask_consent")),
-                 ASK_CONSENT, lead_id=lead_id)
+    return _emit(session, _msg(ack, offer_text, routing_text),
+                 DONE, lead_id=lead_id, terminal=True)
 
 
 def _drop(session, reason_code: str, ack: str, context: dict) -> Reply:

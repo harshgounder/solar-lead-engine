@@ -88,8 +88,9 @@ def test_whatsapp_lead_gets_coordinates_without_lifespan():
     phone = "919000111222"
     wf.handle_message(phone)
     reply = None
-    for t in ["1", "1", "1", "302015", "700", "5",
-              "2400 2250 2500", "skip", "1"]:
+    # language, consent, segment, ownership, pincode, roof, load, bills, photo
+    for t in ["1", "1", "1", "1", "302015", "700", "5",
+              "2400 2250 2500", "skip"]:
         reply = wf.handle_message(phone, t)
     lead = store.get_lead(reply.lead_id)
     assert lead["latitude"] is not None and lead["longitude"] is not None

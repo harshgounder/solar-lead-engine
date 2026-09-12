@@ -479,9 +479,13 @@ class OfferAssumptions:
     lifetime_years: int = 25
     tariff_escalation: float = 0.03     # discom tariffs do not stay still
 
-    # Net metering / net billing
-    export_credit_rs_kwh: float | None = None   # None -> retail (true net metering)
-    export_allowed_fraction: float = 1.0
+    # Net metering / net billing. Both the credit rate and the credit cap are
+    # ASSUMPTION. A state's actual order fixes the rate, the cap, the true-up
+    # and the settlement period, and it must be checked before a quote is
+    # signed. The common annual-netting design credits the surplus only up to
+    # the customer's own annual consumption; anything beyond that earns zero.
+    export_credit_rs_kwh: float | None = None    # None -> retail tariff
+    export_credit_cap_kwh: float | None = None   # None -> own annual consumption
 
     # OPEX / RESCO route (C&I)
     ppa_tariff_rs_kwh: float = 4.75
@@ -547,23 +551,41 @@ def _annual_savings(
     tariff_rs_kwh: float,
     assumptions: OfferAssumptions,
 ) -> dict:
-    """Self-consumption at retail tariff, export at the credit rate."""
+    """Self-consumption at retail, surplus credited only up to the cap.
+
+    The export credit rate defaults to the retail tariff and the creditable
+    export is capped at the customer's own annual consumption, the common
+    annual-netting design. Surplus beyond the cap is exported at zero credit
+    and reported separately, so an oversized system's savings stop scaling
+    with its size. Both the rate and the cap are ASSUMPTION: a state's actual
+    order must be checked before a quote is signed.
+    """
     self_consumed = min(generation_kwh, annual_consumption_kwh)
     surplus = max(0.0, generation_kwh - annual_consumption_kwh)
-    exported = surplus * assumptions.export_allowed_fraction
-    curtailed = surplus - exported
 
     export_rate = (
         tariff_rs_kwh
         if assumptions.export_credit_rs_kwh is None
         else assumptions.export_credit_rs_kwh
     )
+    credit_cap = (
+        annual_consumption_kwh
+        if assumptions.export_credit_cap_kwh is None
+        else assumptions.export_credit_cap_kwh
+    )
+
+    credited_export = min(surplus, credit_cap)
+    zero_credit_surplus = surplus - credited_export
 
     return {
         "self_consumed_kwh": self_consumed,
-        "exported_kwh": exported,
-        "curtailed_kwh": curtailed,
-        "savings_rs": self_consumed * tariff_rs_kwh + exported * export_rate,
+        "exported_kwh": credited_export,
+        "zero_credit_surplus_kwh": zero_credit_surplus,
+        "export_credit_rate_rs_kwh": export_rate,
+        "export_credit_cap_kwh": credit_cap,
+        "savings_rs": (
+            self_consumed * tariff_rs_kwh + credited_export * export_rate
+        ),
     }
 
 
@@ -663,6 +685,13 @@ def build_capex_offer(
         "annual_generation_kwh": round(annual_generation_kwh, 1),
         "self_consumed_kwh": round(year1["self_consumed_kwh"], 1),
         "exported_kwh": round(year1["exported_kwh"], 1),
+        "zero_credit_surplus_kwh": round(
+            year1["zero_credit_surplus_kwh"], 1
+        ),
+        "export_credit_rate_rs_kwh": round(
+            year1["export_credit_rate_rs_kwh"], 4
+        ),
+        "export_credit_cap_kwh": round(year1["export_credit_cap_kwh"], 1),
         "monthly_savings_rs": round(monthly_savings, 2),
         "net_monthly_benefit_rs": round(net_monthly_benefit, 2),
         "cash_positive_from_day_one": net_monthly_benefit >= 0,

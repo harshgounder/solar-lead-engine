@@ -13,7 +13,7 @@ Where the data comes from, in order:
      store shape (fields on the record, plus an "offer" object) or in the
      analysis shape (pv_capacity_kw, annual_pv_generation_kwh, flat money
      fields). Both are normalised below.
-  2. A built-in demo set of twenty candidates run through the same
+  2. A built-in demo set of twenty-one candidates run through the same
      flow.ingest engine the API uses. This is the fallback so the page
      always renders something real, and every number on it was computed by
      core/ and flow/, never written by hand.
@@ -44,8 +44,8 @@ OUT_PATH = ROOT / "web" / "index.html"
 # --------------------------------------------------------------------------
 # Demo candidates. Fixed, so two runs on the same engine produce the same
 # page. Locations are a small deterministic grid near Jaipur. The set is
-# chosen to land leads in three of the four routing classes, including
-# bright roofs that are held back, so the blocked case is on screen.
+# chosen to land leads in all four routing classes, including bright roofs
+# that are held back, so the headline blocked case is on screen.
 # --------------------------------------------------------------------------
 
 DEMO_CANDIDATES = [
@@ -70,6 +70,12 @@ DEMO_CANDIDATES = [
     ("BLK-01", "industrial", 3000, 8000, 300, False, 0.5, 10),
     ("BLK-02", "industrial", 1800, 10000, 220, False, None, 0),
     ("BLK-03", "industrial", 3500, 20000, 400, False, 0.5, 10),
+    # W4. The headline case: a bright roof nobody will lend against. Strong
+    # geometry and high solar viability, but thin finance signals (no GST, a
+    # six-month vintage). The engine must place it in
+    # high_propensity_finance_risk on its own; this is a real candidate, not
+    # a label.
+    ("RISK-01", "industrial", 3000, 8000, 300, False, 0.5, 9),
 ]
 
 # Centres for a 5 x 4 grid, in degrees. Small spacings keep the pins in a
@@ -706,11 +712,20 @@ function renderList(){
     button.onclick = function(){ state.filter = button.dataset.filter; renderList(); };
   });
 
-  const blocked = LEADS.filter(l => quadrantOf(l)==='discard_or_nurture')
-    .sort((a,b) => (b.solar_score||0)-(a.solar_score||0))[0];
+  // W4. The blocked card must show the headline case, the bright roof
+  // nobody will lend against, not just a roof that clears neither axis. The
+  // finance-risk class ranks above discard here.
+  const BLOCKED_ORDER = ['high_propensity_finance_risk','discard_or_nurture'];
+  const blocked = LEADS.filter(l => BLOCKED_ORDER.indexOf(quadrantOf(l))>=0)
+    .sort((a,b) => {
+      const qa = BLOCKED_ORDER.indexOf(quadrantOf(a));
+      const qb = BLOCKED_ORDER.indexOf(quadrantOf(b));
+      return (qa-qb) || ((b.solar_score||0)-(a.solar_score||0));
+    })[0];
   const holder = document.getElementById('blocked-holder');
   if(blocked){
     const sentence = blockedSentence(blocked);
+    const bq = qinfo(quadrantOf(blocked));
     holder.innerHTML =
       '<div class="card blocked"><div class="bright">'+
       '<svg class="brightroof" viewBox="0 0 54 40" aria-hidden="true">'+
@@ -720,8 +735,8 @@ function renderList(){
       '<div><div style="font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.6px">'+
       'Blocked lead / रोकी गई लीड</div>'+
       '<div style="font-weight:600;margin:3px 0">'+esc(blocked.name)+
-      '<span class="pill" style="margin-left:8px;color:var(--bad);border-color:var(--bad)">'+
-      'Held back / रोका गया</span></div>'+
+      '<span class="pill" style="margin-left:8px;color:'+bq.color+';border-color:'+bq.color+'">'+
+      esc(bq.en)+' / '+esc(bq.hi)+'</span></div>'+
       '<div style="margin-top:4px">'+esc(sentence.en)+'</div>'+
       '<div class="caption">'+esc(sentence.hi)+'</div>'+
       '<div class="caption">solar score '+num1(blocked.solar_score)+

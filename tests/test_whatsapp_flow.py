@@ -50,7 +50,8 @@ def test_sizing_respects_sanctioned_load():
 
 
 def test_rented_roof_dropped_before_any_solar_math():
-    r = drive("911", ["1", "1", "2"])
+    # Consent (turn 2) now precedes the segment and ownership questions.
+    r = drive("911", ["1", "1", "1", "2"])
     assert r.state == wf.DROPPED
     assert r.lead_id is None          # no lead created
     events = store.list_events()
@@ -58,13 +59,14 @@ def test_rented_roof_dropped_before_any_solar_math():
 
 
 def test_low_consumption_dropped_without_field_visit():
-    r = drive("912", ["1", "1", "1", "110001", "400", "2", "300 310 290", "skip"])
+    r = drive("912", ["1", "1", "1", "1", "110001", "400", "2",
+                      "300 310 290", "skip"])
     assert r.state == wf.DROPPED
 
 
 def test_viable_residential_lead_routes_to_partner():
-    r = drive("913", ["1", "1", "1", "302015", "700", "5",
-                      "2400 2250 2500", "skip", "1"])
+    r = drive("913", ["1", "1", "1", "1", "302015", "700", "5",
+                      "2400 2250 2500", "skip"])
     assert r.state == wf.DONE
     lead = store.get_lead(r.lead_id)
     assert lead["status"] == "assigned"
@@ -74,7 +76,7 @@ def test_viable_residential_lead_routes_to_partner():
 
 
 def test_sme_offer_includes_capex_and_opex():
-    r = drive("914", ["1", "2", "1", "302015", "9000", "150",
+    r = drive("914", ["1", "1", "2", "1", "302015", "9000", "150",
                       "180000 175000 190000", "1", "8", (None, "u://p.jpg")])
     lead = store.get_lead(r.lead_id)
     assert "opex_option" in lead["offer"]
@@ -83,8 +85,7 @@ def test_sme_offer_includes_capex_and_opex():
 
 def test_language_persists_across_turns():
     wf.handle_message("915")
-    wf.handle_message("915", "2")          # Hindi
-    r = wf.handle_message("915", "1")
+    r = wf.handle_message("915", "2")      # Hindi; next question is consent
     assert store.get_session("915")["language"] == "hi"
     assert "छत" in r.messages[0]
 

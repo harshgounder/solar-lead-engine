@@ -86,3 +86,16 @@ def annual_generation_kwh(
         * specific_yield_kwh_per_kw
         * (1.0 - shading_loss_pct / 100.0)
     )
+
+
+# W5. The one target area for coverage work: EPIP-Sitapura, Jaipur. The centre
+# and radius are chosen by evidence, not preference. EPIP-Sitapura carries the
+# only directly published industrial enumeration in Jaipur -- 3,281 allotted
+# RIICO plots, the first entry in core/limits.CLUSTERS -- and the cadastral
+# portals (Apna Khata, Urban GIS) and the JDA plan system all cover it. One
+# constant in one home. Nothing reads it yet; the later coverage brief does.
+TARGET_AREA = {
+    "latitude": 26.7833,
+    "longitude": 75.8667,
+    "radius_m": 5000.0,
+}

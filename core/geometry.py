@@ -13,6 +13,70 @@ from shapely.geometry import Point, box
 from core.sizing import capacity_kw, usable_fraction
 
 
+# W1. The single-day shadow default was optimistic. A shadow map computed on
+# day 172, the June solstice, is the shortest-shadow day of the year at this
+# latitude, so the shading number reads as the best case while being presented
+# as the case. Evaluate the three representative days and carry the WORST,
+# with the day that produced it, so a number can never be read as an average.
+SHADING_DAYS = (355, 81, 172)   # winter solstice, equinox, summer solstice
+SHADING_DAY_LABELS = {
+    355: "winter_solstice",
+    81: "equinox",
+    172: "summer_solstice",
+}
+
+
+def worst_case_shading(
+    roof_w: float,
+    roof_d: float,
+    obstacles: list[dict],
+    cell: float = 0.5,
+    days: tuple[int, ...] = SHADING_DAYS,
+    lat: float | None = None,
+) -> dict:
+    """Worst-case roof shadowing over the three representative days.
+
+    The single-day default (day 172) understates annual shading, so it is
+    never used here as a default. The record carries the worst day's shading
+    field AND the day that produced it, plus the per-day means, so the number
+    behind an offer can always be traced to the day it was measured on.
+
+    Units: ``roof_w`` and ``roof_d`` are metres, ``obstacles`` are dicts with
+    x, y, w, d and height in metres, and ``shading_loss_pct`` is percent of
+    the day the average roof cell spends shaded on the worst of the days.
+    """
+    from core.placement import JAIPUR_LAT, shadow_map
+
+    if lat is None:
+        lat = JAIPUR_LAT
+
+    per_day = {
+        day: shadow_map(
+            roof_w, roof_d, obstacles, cell=cell, day=day, lat=lat
+        )
+        for day in days
+    }
+
+    day_of_year = max(
+        per_day, key=lambda day: float(per_day[day].mean())
+    )
+    worst = per_day[day_of_year]
+
+    return {
+        "shading_fraction": worst,
+        "shading_loss_pct": round(float(worst.mean()) * 100.0, 4),
+        "day_of_year": int(day_of_year),
+        "day_label": SHADING_DAY_LABELS.get(
+            day_of_year, str(day_of_year)
+        ),
+        "per_day_mean": {
+            int(day): round(float(field.mean()), 6)
+            for day, field in per_day.items()
+        },
+        "days": tuple(int(day) for day in days),
+    }
+
+
 # ---- merged from backend/app/engines/building_engine.py ----
 def utm_crs(latitude: float, longitude: float) -> str:
     zone = int((longitude + 180) / 6) + 1
