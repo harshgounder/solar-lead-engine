@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar lead engine / सोलर लीड इंजन</title>
+<style>
+:root{
+  --bg:#0d1117; --panel:#161b22; --line:#2d333b; --ink:#e6edf3; --dim:#8b949e;
+  --good:#3fb950; --warn:#d29922; --bad:#f85149; --accent:#58a6ff;
+  --q-high:#3fb950; --q-risk:#d29922; --q-fin:#58a6ff; --q-drop:#f85149;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:14px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{padding:14px 22px;border-bottom:1px solid var(--line);
+  display:flex;justify-content:space-between;align-items:baseline;gap:16px;
+  flex-wrap:wrap}
+h1{font-size:17px;margin:0;font-weight:600;letter-spacing:.2px}
+.sub{color:var(--dim);font-size:12px;margin-top:3px}
+nav{display:flex;gap:8px}
+button.navbtn{font:inherit;font-size:13px;padding:6px 12px;border-radius:6px;
+  border:1px solid var(--line);background:#21262d;color:var(--ink);
+  cursor:pointer}
+button.navbtn.active{background:#1f6feb;border-color:#1f6feb;color:#fff}
+main{padding:18px 22px 40px;max-width:1200px;margin:0 auto}
+.view[hidden]{display:none}
+.sentence{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+  padding:14px 16px;color:var(--dim);font-size:14px}
+.rowhead{display:flex;justify-content:space-between;align-items:baseline;
+  gap:14px;flex-wrap:wrap;margin-bottom:12px}
+.rowhead h2{font-size:13px;text-transform:uppercase;letter-spacing:.8px;
+  color:var(--dim);margin:0;font-weight:600}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.controls .lab{color:var(--dim);font-size:12px}
+.controls button{font:inherit;font-size:12px;padding:4px 10px;border-radius:5px;
+  border:1px solid var(--line);background:#21262d;color:var(--ink);cursor:pointer}
+.controls button.on{background:#1f6feb;border-color:#1f6feb;color:#fff}
+.filterbtn{display:inline-flex;align-items:center;gap:6px}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{text-align:left;color:var(--dim);font-weight:600;font-size:11px;
+  text-transform:uppercase;letter-spacing:.5px;padding:7px 8px;
+  border-bottom:1px solid var(--line)}
+td{padding:8px;border-bottom:1px solid #1c2128;vertical-align:top}
+tr.row{cursor:pointer} tr.row:hover{background:#1c2128}
+.num{font-variant-numeric:tabular-nums;text-align:right;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+.pill{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;
+  border-radius:10px;font-size:10.5px;font-weight:600;letter-spacing:.2px;
+  border:1px solid var(--line)}
+.basis{display:inline-block;width:13px;height:13px;line-height:13px;
+  text-align:center;border-radius:50%;border:1px solid var(--dim);
+  color:var(--dim);font-size:9px;font-style:normal;cursor:help;
+  margin-left:4px;vertical-align:middle}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+  padding:14px 16px;margin-bottom:14px}
+.blocked{border-left:4px solid var(--bad)}
+.blocked .bright{display:flex;align-items:flex-start;gap:12px}
+.brightroof{flex:0 0 54px}
+.bigrow{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;
+  margin-bottom:14px}
+.big{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+  padding:14px 16px}
+.big .lbl{font-size:11px;color:var(--dim);text-transform:uppercase;
+  letter-spacing:.6px}
+.big .val{font-size:26px;font-weight:600;margin-top:4px;
+  font-variant-numeric:tabular-nums}
+.big .en{font-size:11px;color:var(--dim);margin-top:2px}
+.offergrid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 24px}
+.metric{border-bottom:1px solid #1c2128;padding:7px 0}
+.metric .k{font-size:12px;color:var(--dim)}
+.metric .v{font-size:16px;font-variant-numeric:tabular-nums;font-weight:600}
+.metric .basisline{font-size:11px;color:var(--dim);margin-top:3px}
+.pos{color:var(--good)} .neg{color:var(--bad)}
+.quadwrap{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.quadplot{position:relative;height:240px;border:1px solid var(--line);
+  border-radius:6px;background:#0f141b}
+.axis{position:absolute;background:var(--line)}
+.qcell{position:absolute;width:50%;height:50%;border:1px dashed #232a33}
+.qlab{position:absolute;font-size:10px;color:var(--dim);padding:4px 6px;
+  text-transform:uppercase;letter-spacing:.4px}
+.qdot{position:absolute;width:12px;height:12px;border-radius:50%;
+  border:2px solid #fff;transform:translate(-50%,50%)}
+.caption{font-size:11px;color:var(--dim);margin-top:8px}
+ul.reasons{margin:6px 0 0;padding-left:18px}
+ul.reasons li{margin:3px 0}
+.mapwrap{position:relative}
+svg.map{width:100%;height:auto;display:block;background:#0f141b;
+  border:1px solid var(--line);border-radius:8px}
+.pin{cursor:pointer}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:10px;font-size:12px;
+  color:var(--dim)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.backbtn{font:inherit;font-size:12px;padding:5px 11px;border-radius:5px;
+  border:1px solid var(--line);background:#21262d;color:var(--ink);
+  cursor:pointer;margin-bottom:12px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 16px;font-size:12px}
+.kv dt{color:var(--dim)} .kv dd{margin:0}
+@media (max-width:820px){
+  .bigrow{grid-template-columns:1fr}
+  .offergrid{grid-template-columns:1fr}
+  .quadwrap{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Solar lead engine / सोलर लीड इंजन</h1>
+    <div class="sub" id="source-line">Reading the lead records ... / लीड रिकॉर्ड पढ़े जा रहे हैं ...</div>
+  </div>
+  <nav>
+    <button class="navbtn" data-view="list" type="button">Lead list / लीड सूची</button>
+    <button class="navbtn" data-view="map" type="button">Map / नक्शा</button>
+  </nav>
+</header>
+<main>
+  <section id="view-loading" class="view">
+    <div class="sentence">Reading the lead records ... / लीड रिकॉर्ड पढ़े जा रहे हैं ...</div>
+  </section>
+  <section id="view-error" class="view" hidden>
+    <div class="sentence" id="error-text"></div>
+  </section>
+  <section id="view-empty" class="view" hidden>
+    <div class="sentence">There are no leads to show yet. / अभी दिखाने के लिए कोई लीड नहीं है.</div>
+  </section>
+  <section id="view-list" class="view" hidden>
+    <div class="rowhead">
+      <h2 id="list-title">Lead list / लीड सूची</h2>
+      <div class="controls">
+        <span class="lab">Sort / क्रम:</span>
+        <button type="button" id="sort-score">Score / अंक</button>
+        <button type="button" id="sort-payback">Payback / वापसी</button>
+        <span class="lab">Filter / छाँटें:</span>
+        <span id="filter-buttons"></span>
+      </div>
+    </div>
+    <div id="blocked-holder"></div>
+    <table>
+      <thead><tr>
+        <th>Rank</th><th>Lead</th><th>Segment</th>
+        <th class="num">Capacity</th>
+        <th class="num">Generation / year</th>
+        <th class="num">Payback</th>
+        <th class="num">Score</th>
+        <th>Quadrant</th>
+      </tr></thead>
+      <tbody id="rows"></tbody>
+    </table>
+    <div class="caption">Every number carries a source mark. Hover the mark,
+    or open a lead, for the full basis. / हर आंकड़े के पास उसका स्रोत है.</div>
+  </section>
+  <section id="view-detail" class="view" hidden>
+    <button class="backbtn" type="button" id="detail-back">Back to list / सूची पर वापस</button>
+    <div id="detail-body"></div>
+  </section>
+  <section id="view-map" class="view" hidden>
+    <div class="rowhead">
+      <h2>Map / नक्शा</h2>
+      <div class="caption" id="map-count"></div>
+    </div>
+    <div class="mapwrap">
+      <svg class="map" id="map" viewBox="0 0 900 520" preserveAspectRatio="xMidYMid meet"></svg>
+    </div>
+    <div class="legend" id="legend"></div>
+    <div class="caption">Static base map, no tiles and no network. Each pin is
+    one lead, coloured by quadrant and shaped by quadrant. Click a pin to open
+    the lead. / स्थिर नक्शा, कोई नेटवर्क नहीं.</div>
+  </section>
+</main>
+<script>
+const DATA = {"meta":{"source":"Source: built-in demo, computed by the flow.ingest engine (data/records.json was not found) / अंतर्निहित डेमो (data/records.json नहीं मिला)","count":20,"quadrant_counts":{"high_priority":11,"low_propensity_financeable":4,"discard_or_nurture":5},"incomplete":[]},"leads":[{"id":"DSC-COM-04","name":"COM-04","segment":"commercial","latitude":26.893,"longitude":75.7698,"capacity_kw":60.0,"annual_generation_kwh":72363.4,"payback_years":4.78,"score":64.80189838128675,"propensity_score":64.80189838128675,"financing_score":98.0,"solar_score":72.13173008020097,"irr_pct":39.12,"quadrant":"high_priority","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","solar savings cover modeled EMI"],"sla_failed_conditions":[],"sla_eligible":true,"subsidy_rs":0.0,"gross_capex_rs":3300000.0,"net_cost_rs":3300000.0,"monthly_emi_rs":44512.18,"monthly_saving_rs":60302.87,"monthly_gap_rs":15790.69,"tariff_rs_kwh":10.0,"monthly_consumption_kwh":9000.0,"roof_area_m2":1500.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the commercial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-COM-03","name":"COM-03","segment":"commercial","latitude":26.8885,"longitude":75.7698,"capacity_kw":45.0,"annual_generation_kwh":57465.1,"payback_years":4.5,"score":63.88761266700102,"propensity_score":63.88761266700102,"financing_score":100.0,"solar_score":68.84601579448668,"irr_pct":43.58,"quadrant":"high_priority","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","solar savings cover modeled EMI"],"sla_failed_conditions":[],"sla_eligible":true,"subsidy_rs":0.0,"gross_capex_rs":2475000.0,"net_cost_rs":2475000.0,"monthly_emi_rs":33384.13,"monthly_saving_rs":47887.57,"monthly_gap_rs":14503.44,"tariff_rs_kwh":10.0,"monthly_consumption_kwh":6000.0,"roof_area_m2":900.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the commercial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-COM-02","name":"COM-02","segment":"commercial","latitude":26.884,"longitude":75.7698,"capacity_kw":24.36,"annual_generation_kwh":32837.2,"payback_years":4.25,"score":62.58829840697266,"propensity_score":62.58829840697266,"financing_score":100.0,"solar_score":64.70487300155864,"irr_pct":48.36,"quadrant":"high_priority","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","solar savings cover modeled EMI"],"sla_failed_conditions":[],"sla_eligible":true,"subsidy_rs":0.0,"gross_capex_rs":1339800.0,"net_cost_rs":1339800.0,"monthly_emi_rs":18071.94,"monthly_saving_rs":27364.36,"monthly_gap_rs":9292.41,"tariff_rs_kwh":10.0,"monthly_consumption_kwh":3200.0,"roof_area_m2":480.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the commercial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-COM-05","name":"COM-05","segment":"commercial","latitude":26.8975,"longitude":75.7698,"capacity_kw":16.75,"annual_generation_kwh":21388.2,"payback_years":4.5,"score":61.19236363603734,"propensity_score":61.19236363603734,"financing_score":100.0,"solar_score":62.107893217077475,"irr_pct":43.58,"quadrant":"high_priority","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","solar savings cover modeled EMI"],"sla_failed_conditions":[],"sla_eligible":true,"subsidy_rs":0.0,"gross_capex_rs":921250.0,"net_cost_rs":921250.0,"monthly_emi_rs":12426.32,"monthly_saving_rs":17823.46,"monthly_gap_rs":5397.14,"tariff_rs_kwh":10.0,"monthly_consumption_kwh":2200.0,"roof_area_m2":350.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the commercial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-INS-03","name":"INS-03","segment":"institutional","latitude":26.8885,"longitude":75.7814,"capacity_kw":45.0,"annual_generation_kwh":57465.4,"payback_years":5.69,"score":59.0766061812041,"propensity_score":59.0766061812041,"financing_score":100.0,"solar_score":66.62405513554992,"irr_pct":28.97,"quadrant":"high_priority","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","solar savings cover modeled EMI"],"sla_failed_conditions":[],"sla_eligible":true,"subsidy_rs":0.0,"gross_capex_rs":2475000.0,"net_cost_rs":2475000.0,"monthly_emi_rs":33384.13,"monthly_saving_rs":38310.28,"monthly_gap_rs":4926.15,"tariff_rs_kwh":8.0,"monthly_consumption_kwh":6000.0,"roof_area_m2":900.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the institutional segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-COM-01","name":"COM-01","segment":"commercial","latitude":26.902,"longitude":75.764,"capacity_kw":10.66,"annual_generation_kwh":12099.3,"payback_years":5.09,"score":58.91266718196083,"propensity_score":58.91266718196083,"financing_score":98.0,"solar_score":58.51579493902905,"irr_pct":34.96,"quadrant":"high_priority","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","solar savings cover modeled EMI"],"sla_failed_conditions":[],"sla_eligible":true,"subsidy_rs":0.0,"gross_capex_rs":586300.0,"net_cost_rs":586300.0,"monthly_emi_rs":7908.33,"monthly_saving_rs":10082.76,"monthly_gap_rs":2174.43,"tariff_rs_kwh":10.0,"monthly_consumption_kwh":1400.0,"roof_area_m2":220.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the commercial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-INS-01","name":"INS-01","segment":"institutional","latitude":26.902,"longitude":75.7756,"capacity_kw":26.64,"annual_generation_kwh":33261.0,"payback_years":5.83,"score":56.75605101981907,"propensity_score":56.75605101981907,"financing_score":100.0,"solar_score":61.322667232087355,"irr_pct":27.86,"quadrant":"high_priority","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","solar savings cover modeled EMI"],"sla_failed_conditions":[],"sla_eligible":true,"subsidy_rs":0.0,"gross_capex_rs":1465200.0,"net_cost_rs":1465200.0,"monthly_emi_rs":19763.41,"monthly_saving_rs":22174.0,"monthly_gap_rs":2410.6,"tariff_rs_kwh":8.0,"monthly_consumption_kwh":3500.0,"roof_area_m2":500.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the institutional segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-IND-02","name":"IND-02","segment":"industrial","latitude":26.884,"longitude":75.7756,"capacity_kw":110.0,"annual_generation_kwh":148280.6,"payback_years":6.7,"score":56.732053829923814,"propensity_score":56.732053829923814,"financing_score":78.0,"solar_score":70.24481711449208,"irr_pct":22.36,"quadrant":"high_priority","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","EMI exceeds modeled savings"],"sla_failed_conditions":[],"sla_eligible":true,"subsidy_rs":0.0,"gross_capex_rs":6050000.0,"net_cost_rs":6050000.0,"monthly_emi_rs":81605.66,"monthly_saving_rs":80318.67,"monthly_gap_rs":-1286.99,"tariff_rs_kwh":6.5,"monthly_consumption_kwh":20000.0,"roof_area_m2":1500.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the industrial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-IND-06","name":"IND-06","segment":"industrial","latitude":26.8975,"longitude":75.7756,"capacity_kw":220.0,"annual_generation_kwh":296527.3,"payback_years":6.7,"score":56.725829931383686,"propensity_score":56.725829931383686,"financing_score":78.0,"solar_score":70.23967403480843,"irr_pct":22.35,"quadrant":"high_priority","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","EMI exceeds modeled savings"],"sla_failed_conditions":[],"sla_eligible":true,"subsidy_rs":0.0,"gross_capex_rs":12100000.0,"net_cost_rs":12100000.0,"monthly_emi_rs":163211.32,"monthly_saving_rs":160618.98,"monthly_gap_rs":-2592.34,"tariff_rs_kwh":6.5,"monthly_consumption_kwh":55000.0,"roof_area_m2":4000.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the industrial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-INS-02","name":"INS-02","segment":"institutional","latitude":26.884,"longitude":75.7814,"capacity_kw":55.0,"annual_generation_kwh":58531.8,"payback_years":6.91,"score":56.491322537406816,"propensity_score":56.491322537406816,"financing_score":50.0,"solar_score":67.29923888319956,"irr_pct":21.33,"quadrant":"high_priority","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","EMI exceeds modeled savings"],"sla_failed_conditions":[],"sla_eligible":true,"subsidy_rs":0.0,"gross_capex_rs":3025000.0,"net_cost_rs":3025000.0,"monthly_emi_rs":40802.83,"monthly_saving_rs":39021.22,"monthly_gap_rs":-1781.61,"tariff_rs_kwh":8.0,"monthly_consumption_kwh":8000.0,"roof_area_m2":1200.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the institutional segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-RES-01","name":"RES-01","segment":"residential","latitude":26.884,"longitude":75.764,"capacity_kw":2.05,"annual_generation_kwh":2763.4,"payback_years":3.9,"score":56.2633638456995,"propensity_score":56.2633638456995,"financing_score":98.0,"solar_score":55.97586993170908,"irr_pct":57.02,"quadrant":"high_priority","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","solar savings cover modeled EMI"],"sla_failed_conditions":[],"sla_eligible":true,"subsidy_rs":60900.0,"gross_capex_rs":131200.0,"net_cost_rs":70300.0,"monthly_emi_rs":948.24,"monthly_saving_rs":1611.97,"monthly_gap_rs":663.73,"tariff_rs_kwh":7.0,"monthly_consumption_kwh":220.0,"roof_area_m2":45.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the residential segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-IND-04","name":"IND-04","segment":"industrial","latitude":26.893,"longitude":75.7756,"capacity_kw":150.0,"annual_generation_kwh":191551.4,"payback_years":7.1,"score":54.97243951453743,"propensity_score":54.97243951453743,"financing_score":51.0,"solar_score":69.24310275459753,"irr_pct":20.47,"quadrant":"low_propensity_financeable","reasons":["solar project clears SLA","payback exceeds SLA","IRR clears SLA","EMI exceeds modeled savings"],"sla_failed_conditions":["propensity_score","payback_years"],"sla_eligible":false,"subsidy_rs":0.0,"gross_capex_rs":8250000.0,"net_cost_rs":8250000.0,"monthly_emi_rs":111280.44,"monthly_saving_rs":103757.01,"monthly_gap_rs":-7523.44,"tariff_rs_kwh":6.5,"monthly_consumption_kwh":30000.0,"roof_area_m2":2200.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the industrial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-BLK-01","name":"BLK-01","segment":"industrial","latitude":26.893,"longitude":75.7814,"capacity_kw":60.89,"annual_generation_kwh":77757.1,"payback_years":7.1,"score":54.97243951453743,"propensity_score":54.97243951453743,"financing_score":23.0,"solar_score":69.24310275459753,"irr_pct":20.47,"quadrant":"discard_or_nurture","reasons":["solar project clears SLA","payback exceeds SLA","IRR clears SLA","EMI exceeds modeled savings"],"sla_failed_conditions":["propensity_score","financing_score","payback_years"],"sla_eligible":false,"subsidy_rs":0.0,"gross_capex_rs":3348950.0,"net_cost_rs":3348950.0,"monthly_emi_rs":45172.44,"monthly_saving_rs":42118.43,"monthly_gap_rs":-3054.01,"tariff_rs_kwh":6.5,"monthly_consumption_kwh":8000.0,"roof_area_m2":3000.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the industrial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-BLK-02","name":"BLK-02","segment":"industrial","latitude":26.8975,"longitude":75.7814,"capacity_kw":76.12,"annual_generation_kwh":97198.5,"payback_years":7.1,"score":54.97106802662179,"propensity_score":54.97106802662179,"financing_score":33.0,"solar_score":69.23967403480843,"irr_pct":20.47,"quadrant":"discard_or_nurture","reasons":["solar project clears SLA","payback exceeds SLA","IRR clears SLA","EMI exceeds modeled savings"],"sla_failed_conditions":["propensity_score","financing_score","payback_years"],"sla_eligible":false,"subsidy_rs":0.0,"gross_capex_rs":4186600.0,"net_cost_rs":4186600.0,"monthly_emi_rs":56471.12,"monthly_saving_rs":52649.21,"monthly_gap_rs":-3821.91,"tariff_rs_kwh":6.5,"monthly_consumption_kwh":10000.0,"roof_area_m2":1800.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the industrial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-BLK-03","name":"BLK-03","segment":"industrial","latitude":26.902,"longitude":75.7814,"capacity_kw":152.24,"annual_generation_kwh":194397.1,"payback_years":7.1,"score":54.97106802662179,"propensity_score":54.97106802662179,"financing_score":23.0,"solar_score":69.23967403480843,"irr_pct":20.47,"quadrant":"discard_or_nurture","reasons":["solar project clears SLA","payback exceeds SLA","IRR clears SLA","EMI exceeds modeled savings"],"sla_failed_conditions":["propensity_score","financing_score","payback_years"],"sla_eligible":false,"subsidy_rs":0.0,"gross_capex_rs":8373200.0,"net_cost_rs":8373200.0,"monthly_emi_rs":112942.23,"monthly_saving_rs":105298.42,"monthly_gap_rs":-7643.81,"tariff_rs_kwh":6.5,"monthly_consumption_kwh":20000.0,"roof_area_m2":3500.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the industrial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-RES-02","name":"RES-02","segment":"residential","latitude":26.8885,"longitude":75.764,"capacity_kw":3.54,"annual_generation_kwh":4520.6,"payback_years":5.06,"score":54.39839239542833,"propensity_score":54.39839239542833,"financing_score":100.0,"solar_score":55.4562984488883,"irr_pct":35.51,"quadrant":"low_propensity_financeable","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","solar savings cover modeled EMI"],"sla_failed_conditions":["propensity_score"],"sla_eligible":false,"subsidy_rs":78000.0,"gross_capex_rs":226560.0,"net_cost_rs":148560.0,"monthly_emi_rs":2003.86,"monthly_saving_rs":2636.99,"monthly_gap_rs":633.14,"tariff_rs_kwh":7.0,"monthly_consumption_kwh":380.0,"roof_area_m2":90.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the residential segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-RES-03","name":"RES-03","segment":"residential","latitude":26.893,"longitude":75.764,"capacity_kw":6.51,"annual_generation_kwh":8313.2,"payback_years":5.82,"score":54.390455887491825,"propensity_score":54.390455887491825,"financing_score":98.0,"solar_score":56.761854004443855,"irr_pct":27.97,"quadrant":"low_propensity_financeable","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","solar savings cover modeled EMI"],"sla_failed_conditions":["propensity_score"],"sla_eligible":false,"subsidy_rs":78000.0,"gross_capex_rs":416640.0,"net_cost_rs":338640.0,"monthly_emi_rs":4567.76,"monthly_saving_rs":5195.77,"monthly_gap_rs":628.01,"tariff_rs_kwh":7.5,"monthly_consumption_kwh":700.0,"roof_area_m2":160.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the residential segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-RES-04","name":"RES-04","segment":"residential","latitude":26.8975,"longitude":75.764,"capacity_kw":10.23,"annual_generation_kwh":13062.7,"payback_years":6.31,"score":54.11765584409235,"propensity_score":54.11765584409235,"financing_score":100.0,"solar_score":57.82985389594515,"irr_pct":24.57,"quadrant":"low_propensity_financeable","reasons":["solar project clears SLA","payback within SLA","IRR clears SLA","solar savings cover modeled EMI"],"sla_failed_conditions":["propensity_score"],"sla_eligible":false,"subsidy_rs":78000.0,"gross_capex_rs":654720.0,"net_cost_rs":576720.0,"monthly_emi_rs":7779.11,"monthly_saving_rs":8164.16,"monthly_gap_rs":385.05,"tariff_rs_kwh":7.5,"monthly_consumption_kwh":1100.0,"roof_area_m2":260.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the residential segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-IND-03","name":"IND-03","segment":"industrial","latitude":26.8885,"longitude":75.7756,"capacity_kw":180.0,"annual_generation_kwh":204321.5,"payback_years":8.05,"score":51.34446332406124,"propensity_score":51.34446332406124,"financing_score":23.0,"solar_score":67.24310275459753,"irr_pct":16.94,"quadrant":"discard_or_nurture","reasons":["solar project clears SLA","payback exceeds SLA","IRR clears SLA","EMI exceeds modeled savings"],"sla_failed_conditions":["propensity_score","financing_score","payback_years"],"sla_eligible":false,"subsidy_rs":0.0,"gross_capex_rs":9900000.0,"net_cost_rs":9900000.0,"monthly_emi_rs":133536.53,"monthly_saving_rs":110674.14,"monthly_gap_rs":-22862.39,"tariff_rs_kwh":6.5,"monthly_consumption_kwh":40000.0,"roof_area_m2":3000.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the industrial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]},{"id":"DSC-IND-01","name":"IND-01","segment":"industrial","latitude":26.902,"longitude":75.7698,"capacity_kw":60.0,"annual_generation_kwh":59588.9,"payback_years":9.31,"score":44.1884804160827,"propensity_score":44.1884804160827,"financing_score":23.0,"solar_score":57.28022881798451,"irr_pct":13.65,"quadrant":"discard_or_nurture","reasons":["solar project clears SLA","payback exceeds SLA","IRR clears SLA","EMI exceeds modeled savings"],"sla_failed_conditions":["propensity_score","financing_score","payback_years"],"sla_eligible":false,"subsidy_rs":0.0,"gross_capex_rs":3300000.0,"net_cost_rs":3300000.0,"monthly_emi_rs":44512.18,"monthly_saving_rs":32277.31,"monthly_gap_rs":-12234.87,"tariff_rs_kwh":6.5,"monthly_consumption_kwh":9000.0,"roof_area_m2":600.0,"discom":"JVVNL","source":"module_1_2_discovery","bases":{"capacity":"core/sizing.py: recommended capacity from usable roof area, the single home for the sizing rule.","generation":"core/sizing.py: capacity times specific yield from core/resource.py, less the shading loss.","payback":"core/economics.py: simple payback on net capex after subsidy.","subsidy":"core/economics.py resolve_incentives for the industrial segment.","net_cost":"core/economics.py: gross capex minus the subsidy.","emi":"core/economics.py calculate_emi, 10.5 percent over 7 years.","monthly_saving":"core/economics.py: annual savings divided by twelve. Tariff source: data/tariffs.json.","monthly_gap":"core/economics.py net_monthly_benefit_rs: monthly saving minus monthly EMI.","score":"core/decide.py propensity and financing score, measured against the SLA bars in api/schemas.py.","quadrant":"core/decide.py determine_routing_class: propensity and financing against the SLA bars."},"missing":[]}]};
+const LEADS = Array.isArray(DATA.leads) ? DATA.leads : [];
+const META = DATA.meta || {};
+
+const QUADS = {
+  high_priority: {en:"High priority", hi:"उच्च प्राथमिकता",
+    color:"#3fb950", shape:"circle", hint:"strong on both axes"},
+  high_propensity_finance_risk: {en:"Interest high, finance risk",
+    hi:"इच्छा अधिक, वित्त जोखिम", color:"#d29922", shape:"square",
+    hint:"wants it, financing does not clear"},
+  low_propensity_financeable: {en:"Financeable, interest low",
+    hi:"वित्त योग्य, इच्छा कम", color:"#58a6ff", shape:"triangle",
+    hint:"financing clears, interest does not"},
+  discard_or_nurture: {en:"Held back", hi:"रोका गया",
+    color:"#f85149", shape:"diamond", hint:"neither axis clears"}
+};
+const QUAD_ORDER = ["high_priority","high_propensity_finance_risk",
+  "low_propensity_financeable","discard_or_nurture"];
+
+const nf = new Intl.NumberFormat('en-IN', {maximumFractionDigits:0});
+const nf1 = new Intl.NumberFormat('en-IN', {maximumFractionDigits:1});
+const nf2 = new Intl.NumberFormat('en-IN', {maximumFractionDigits:2});
+function inr(v){
+  if(v===null||v===undefined||Number.isNaN(v)) return 'not stated';
+  return 'Rs ' + nf.format(Math.round(v));
+}
+function num1(v){ return (v===null||v===undefined||Number.isNaN(v)) ? 'not stated' : nf1.format(v); }
+function num2(v){ return (v===null||v===undefined||Number.isNaN(v)) ? 'not stated' : nf2.format(v); }
+function amount(v, digits, unit){
+  if(v===null||v===undefined||Number.isNaN(v)) return 'not stated';
+  const f = digits===0 ? nf : (digits===1 ? nf1 : nf2);
+  return f.format(v) + (unit ? ' ' + unit : '');
+}
+function esc(s){
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+function qinfo(q){ return QUADS[q] || QUADS.discard_or_nurture; }
+function basis(text){ return ' <span class="basis" title="' + esc(text) + '">i</span>'; }
+function moneyCell(v, text){
+  const cls = v===null||v===undefined ? '' : (v<0 ? 'neg' : 'pos');
+  return '<span class="' + cls + '">' + inr(v) + '</span>' + basis(text);
+}
+
+let state = {view:'list', sort:'score', dir:-1, filter:'all', selected:null};
+
+function quadrantOf(lead){
+  return lead.quadrant || 'discard_or_nurture';
+}
+
+function blockedSentence(lead){
+  const p = lead.propensity_score, f = lead.financing_score;
+  if(p!==null && f!==null && p>=55 && f<50){
+    return {en:"Held back: the owner wants solar, but the modelled financing does not clear the bar.",
+            hi:"रोका गया: मालिक सोलर चाहता है, पर गणना की गई वित्त व्यवस्था मानक पर खरी नहीं उतरती."};
+  }
+  if(p!==null && f!==null && p<55 && f>=50){
+    return {en:"Held back: the money is available, but the modelled interest does not clear the bar.",
+            hi:"रोका गया: पैसा उपलब्ध है, पर गणना की गई रुचि मानक पर खरी नहीं उतरती."};
+  }
+  return {en:"Held back: neither the interest nor the financing clears the bar, so this roof is not routed yet.",
+          hi:"रोका गया: न रुचि और न वित्त मानक पर खरा उतरता है, इसलिए यह छत अभी आगे नहीं भेजी गई."};
+}
+
+function sortedLeads(){
+  let rows = LEADS.slice();
+  if(state.filter!=='all') rows = rows.filter(l => quadrantOf(l)===state.filter);
+  if(state.sort==='payback'){
+    rows.sort((a,b) => {
+      const av = a.payback_years===null?1e9:a.payback_years;
+      const bv = b.payback_years===null?1e9:b.payback_years;
+      return (av-bv)*state.dir;
+    });
+  } else {
+    rows.sort((a,b) => {
+      const av = a.score===null?-1:a.score;
+      const bv = b.score===null?-1:b.score;
+      return (av-bv)*state.dir;
+    });
+  }
+  return rows;
+}
+
+function shapeSvg(shape, x, y, color, size){
+  const s = size || 6;
+  if(shape==='square'){
+    return '<rect x="'+(x-s)+'" y="'+(y-s)+'" width="'+(2*s)+'" height="'+(2*s)+
+      '" fill="'+color+'" stroke="#0d1117" stroke-width="1.4"/>';
+  }
+  if(shape==='triangle'){
+    return '<polygon points="'+x+','+(y-s-1)+' '+(x+s+1)+','+(y+s)+' '+(x-s-1)+','+(y+s)+
+      '" fill="'+color+'" stroke="#0d1117" stroke-width="1.4"/>';
+  }
+  if(shape==='diamond'){
+    return '<polygon points="'+x+','+(y-s-1)+' '+(x+s+1)+','+y+' '+x+','+(y+s+1)+
+      ' '+(x-s-1)+','+y+'" fill="'+color+'" stroke="#0d1117" stroke-width="1.4"/>';
+  }
+  return '<circle cx="'+x+'" cy="'+y+'" r="'+s+'" fill="'+color+
+    '" stroke="#0d1117" stroke-width="1.4"/>';
+}
+
+function pill(lead){
+  const q = qinfo(quadrantOf(lead));
+  return '<span class="pill" style="color:'+q.color+';border-color:'+q.color+'">'+
+    '<svg width="12" height="12" viewBox="0 0 14 14" aria-hidden="true">'+
+    shapeSvg(q.shape, 7, 7, q.color, 4)+'</svg>'+
+    esc(q.en)+' / '+esc(q.hi)+'</span>';
+}
+
+function show(view){
+  state.view = view;
+  document.querySelectorAll('.view').forEach(function(section){
+    section.hidden = (section.id !== 'view-'+view);
+  });
+  document.querySelectorAll('.navbtn').forEach(function(button){
+    button.classList.toggle('active', button.dataset.view===view);
+  });
+  render();
+}
+
+function render(){
+  if(state.view==='list') renderList();
+  if(state.view==='detail') renderDetail();
+  if(state.view==='map') renderMap();
+}
+
+function renderList(){
+  const rows = sortedLeads();
+  document.getElementById('list-title').textContent =
+    'Lead list / लीड सूची';
+  const showing = 'Showing ' + rows.length + ' of ' + LEADS.length +
+    ' leads / ' + LEADS.length + ' में से ' + rows.length + ' लीड';
+  document.getElementById('source-line').textContent =
+    META.source + '. ' + showing + '.';
+  document.getElementById('sort-score').classList.toggle('on', state.sort==='score');
+  document.getElementById('sort-payback').classList.toggle('on', state.sort==='payback');
+
+  const filters = ['all'].concat(QUAD_ORDER);
+  document.getElementById('filter-buttons').innerHTML = filters.map(function(q){
+    const label = q==='all' ? 'All / सभी' : (qinfo(q).en + ' / ' + qinfo(q).hi);
+    const on = state.filter===q ? ' on' : '';
+    return '<button type="button" class="filterbtn'+on+'" data-filter="'+q+'">'+
+      (q==='all' ? '' : '<span class="dot" style="background:'+qinfo(q).color+'"></span>')+
+      label+'</button>';
+  }).join('');
+  document.querySelectorAll('#filter-buttons button').forEach(function(button){
+    button.onclick = function(){ state.filter = button.dataset.filter; renderList(); };
+  });
+
+  const blocked = LEADS.filter(l => quadrantOf(l)==='discard_or_nurture')
+    .sort((a,b) => (b.solar_score||0)-(a.solar_score||0))[0];
+  const holder = document.getElementById('blocked-holder');
+  if(blocked){
+    const sentence = blockedSentence(blocked);
+    holder.innerHTML =
+      '<div class="card blocked"><div class="bright">'+
+      '<svg class="brightroof" viewBox="0 0 54 40" aria-hidden="true">'+
+      '<rect x="2" y="2" width="50" height="36" rx="3" fill="#f6d365" stroke="#d29922"/>'+
+      '<path d="M2 14 L51 14 M16 2 L16 38 M34 2 L34 38" stroke="#d29922" stroke-width="1.2"/>'+
+      '</svg>'+
+      '<div><div style="font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.6px">'+
+      'Blocked lead / रोकी गई लीड</div>'+
+      '<div style="font-weight:600;margin:3px 0">'+esc(blocked.name)+
+      '<span class="pill" style="margin-left:8px;color:var(--bad);border-color:var(--bad)">'+
+      'Held back / रोका गया</span></div>'+
+      '<div style="margin-top:4px">'+esc(sentence.en)+'</div>'+
+      '<div class="caption">'+esc(sentence.hi)+'</div>'+
+      '<div class="caption">solar score '+num1(blocked.solar_score)+
+      ', propensity '+num1(blocked.propensity_score)+
+      ', financing '+num1(blocked.financing_score)+
+      ', payback '+num2(blocked.payback_years)+' years.'+basis(blocked.bases.score)+'</div>'+
+      '<button class="backbtn" type="button" id="open-blocked" style="margin:9px 0 0">'+
+      'Open this lead / यह लीड खोलें</button>'+
+      '</div></div></div>';
+    const button = document.getElementById('open-blocked');
+    if(button) button.onclick = function(){ openLead(blocked.id); };
+  } else {
+    holder.innerHTML = '';
+  }
+
+  const body = document.getElementById('rows');
+  if(rows.length===0){
+    body.innerHTML = '<tr><td colspan="8"><div class="sentence">No lead '+
+      'matches this filter. / इस छँटाई से कोई लीड नहीं मिलती.</div></td></tr>';
+    return;
+  }
+  body.innerHTML = rows.map(function(lead, index){
+    const q = qinfo(quadrantOf(lead));
+    return '<tr class="row" data-id="'+esc(lead.id)+'">'+
+      '<td>'+String(index+1)+'</td>'+
+      '<td>'+esc(lead.name)+'<div class="caption">'+esc(lead.id)+'</div></td>'+
+      '<td>'+esc(lead.segment)+'</td>'+
+      '<td class="num">'+amount(lead.capacity_kw,2,'kW')+basis(lead.bases.capacity)+'</td>'+
+      '<td class="num">'+amount(lead.annual_generation_kwh,0,'kWh')+basis(lead.bases.generation)+'</td>'+
+      '<td class="num">'+amount(lead.payback_years,2,'yr')+basis(lead.bases.payback)+'</td>'+
+      '<td class="num">'+num1(lead.score)+basis(lead.bases.score)+'</td>'+
+      '<td>'+pill(lead)+'</td></tr>';
+  }).join('');
+  document.querySelectorAll('#rows tr.row').forEach(function(row){
+    row.onclick = function(){ openLead(row.dataset.id); };
+  });
+}
+
+function openLead(id){
+  state.selected = id;
+  show('detail');
+}
+
+function renderDetail(){
+  const lead = LEADS.filter(l => l.id===state.selected)[0];
+  const target = document.getElementById('detail-body');
+  if(!lead){
+    target.innerHTML = '<div class="sentence">That lead is not in this '+
+      'file. / यह लीड इस फ़ाइल में नहीं है.</div>';
+    return;
+  }
+  const q = qinfo(quadrantOf(lead));
+  const sentence = blockedSentence(lead);
+  const blocked = quadrantOf(lead)==='discard_or_nurture';
+
+  const big = function(labelEn, labelHi, value, digits, unit, base){
+    return '<div class="big"><div class="lbl">'+labelEn+' / '+labelHi+'</div>'+
+      '<div class="val">'+amount(value, digits, unit)+basis(base)+'</div></div>';
+  };
+
+  const p = lead.propensity_score===null?0:lead.propensity_score;
+  const f = lead.financing_score===null?0:lead.financing_score;
+  const dotX = 8 + (Math.max(0,Math.min(100,f))/100)*84;
+  const dotY = 8 + (Math.max(0,Math.min(100,p))/100)*84;
+
+  const reasonItems = (lead.reasons||[]).map(function(r){
+    return '<li>'+esc(r)+'</li>';
+  }).join('');
+  const failedItems = (lead.sla_failed_conditions||[]).map(function(r){
+    return '<li>'+esc(String(r).replace(/_/g,' '))+'</li>';
+  }).join('');
+
+  target.innerHTML =
+    '<div class="card"><div style="display:flex;justify-content:space-between;'+
+    'gap:14px;flex-wrap:wrap;align-items:baseline">'+
+    '<div><div style="font-size:18px;font-weight:600">'+esc(lead.name)+'</div>'+
+    '<div class="caption">'+esc(lead.id)+' &middot; '+esc(lead.segment)+
+    (lead.discom ? ' &middot; '+esc(lead.discom) : '')+'</div></div>'+
+    '<span class="pill" style="color:'+q.color+';border-color:'+q.color+
+    ';font-size:12px;padding:4px 11px">'+esc(q.en)+' / '+esc(q.hi)+'</span>'+
+    '</div>'+
+    (blocked ? '<div class="card blocked" style="margin:12px 0 0">'+
+      '<div style="font-weight:600">Blocked / रोकी गई</div>'+
+      '<div style="margin-top:3px">'+esc(sentence.en)+'</div>'+
+      '<div class="caption">'+esc(sentence.hi)+'</div></div>' : '')+
+    '</div>'+
+
+    '<div class="bigrow">'+
+    big('Capacity','क्षमता', lead.capacity_kw, 2, 'kW', lead.bases.capacity)+
+    big('Annual generation','वार्षिक उत्पादन', lead.annual_generation_kwh, 0, 'kWh', lead.bases.generation)+
+    big('Payback','वापसी अवधि', lead.payback_years, 2, 'years', lead.bases.payback)+
+    '</div>'+
+
+    '<div class="card"><div class="rowhead"><h2>Quadrant position / चतुर्थांश स्थिति</h2>'+
+    '<span class="caption">'+esc(q.hint)+basis(lead.bases.quadrant)+'</span></div>'+
+    '<div class="quadwrap"><div class="quadplot">'+
+    '<div class="qcell" style="left:0;bottom:0"></div>'+
+    '<div class="qcell" style="left:50%;bottom:0"></div>'+
+    '<div class="qcell" style="left:0;bottom:50%"></div>'+
+    '<div class="qcell" style="left:50%;bottom:50%"></div>'+
+    '<div class="qlab" style="left:4px;bottom:52%">Interest high / इच्छा अधिक</div>'+
+    '<div class="qlab" style="right:4px;bottom:52%">High priority / उच्च प्राथमिकता</div>'+
+    '<div class="qlab" style="left:4px;bottom:2px">Held back / रोका गया</div>'+
+    '<div class="qlab" style="right:4px;bottom:2px">Financeable / वित्त योग्य</div>'+
+    '<div class="axis" style="left:50%;top:0;width:1px;height:100%"></div>'+
+    '<div class="axis" style="left:0;top:50%;width:100%;height:1px"></div>'+
+    '<div class="qdot" style="left:'+dotX+'%;bottom:'+dotY+'%;background:'+q.color+
+    ';border-radius:'+(q.shape==='circle'?'50%':q.shape==='square'?'2px':'2px')+
+    '"></div></div><div>'+
+    '<div class="kv">'+
+    '<dt>Propensity / रुचि</dt><dd>'+num1(lead.propensity_score)+basis(lead.bases.score)+'</dd>'+
+    '<dt>Financing / वित्त</dt><dd>'+num1(lead.financing_score)+basis(lead.bases.score)+'</dd>'+
+    '<dt>Solar score</dt><dd>'+num1(lead.solar_score)+basis(lead.bases.score)+'</dd>'+
+    '<dt>Tariff</dt><dd>'+num2(lead.tariff_rs_kwh)+' Rs per kWh'+basis(lead.bases.monthly_saving)+'</dd>'+
+    '<dt>Source</dt><dd>'+esc(lead.source)+'</dd>'+
+    '</div></div></div></div>'+
+
+    '<div class="card"><div class="rowhead"><h2>The offer / प्रस्ताव</h2>'+
+    '<span class="caption">All money in Indian grouping, lakh and crore.</span></div>'+
+    '<div class="offergrid">'+
+    '<div class="metric"><div class="k">Subsidy / सब्सिडी</div><div class="v">'+inr(lead.subsidy_rs)+
+      basis(lead.bases.subsidy)+'</div><div class="basisline">'+esc(lead.bases.subsidy)+'</div></div>'+
+    '<div class="metric"><div class="k">Net cost / शुद्ध लागत</div><div class="v">'+inr(lead.net_cost_rs)+
+      basis(lead.bases.net_cost)+'</div><div class="basisline">'+esc(lead.bases.net_cost)+'</div></div>'+
+    '<div class="metric"><div class="k">Monthly EMI / मासिक किस्त</div><div class="v">'+inr(lead.monthly_emi_rs)+
+      basis(lead.bases.emi)+'</div><div class="basisline">'+esc(lead.bases.emi)+'</div></div>'+
+    '<div class="metric"><div class="k">Monthly saving / मासिक बचत</div><div class="v">'+inr(lead.monthly_saving_rs)+
+      basis(lead.bases.monthly_saving)+'</div><div class="basisline">'+esc(lead.bases.monthly_saving)+'</div></div>'+
+    '<div class="metric"><div class="k">Monthly gap after EMI / किस्त के बाद मासिक अंतर</div><div class="v">'+
+      moneyCell(lead.monthly_gap_rs, lead.bases.monthly_gap)+'</div><div class="basisline">'+
+      esc(lead.bases.monthly_gap)+'</div></div>'+
+    '<div class="metric"><div class="k">Gross capex / कुल पूंजी लागत</div><div class="v">'+inr(lead.gross_capex_rs)+
+      basis(lead.bases.net_cost)+'</div><div class="basisline">core/economics.py: cost per kW keyed by segment.</div></div>'+
+    '</div></div>'+
+
+    '<div class="card"><div class="rowhead"><h2>Why this quadrant / यह चतुर्थांश क्यों</h2></div>'+
+    '<div class="caption">Reason codes in words, from core/decide.py. '+
+    'Quadrant basis: '+esc(lead.bases.quadrant)+'</div>'+
+    '<ul class="reasons">'+
+    ((reasonItems||failedItems) ? reasonItems : '<li>The engine gave no reason codes for this lead.</li>')+
+    '</ul>'+
+    (failedItems ? '<div class="caption" style="margin-top:8px">SLA conditions not met / SLA शर्तें पूरी नहीं: '+
+      '<ul class="reasons">'+failedItems+'</ul></div>' : '')+
+    '</div>';
+}
+
+function project(lead, bounds, width, height, pad){
+  const spanLon = (bounds.maxLon - bounds.minLon) || 0.0001;
+  const spanLat = (bounds.maxLat - bounds.minLat) || 0.0001;
+  const lat = lead.latitude===null ? (bounds.minLat+bounds.maxLat)/2 : lead.latitude;
+  const lon = lead.longitude===null ? (bounds.minLon+bounds.maxLon)/2 : lead.longitude;
+  const x = pad + (lon - bounds.minLon)/spanLon * (width - 2*pad);
+  const y = height - pad - (lat - bounds.minLat)/spanLat * (height - 2*pad);
+  return {x:x, y:y};
+}
+
+function renderMap(){
+  const width = 900, height = 520, pad = 46;
+  const located = LEADS.filter(l => l.latitude!==null && l.longitude!==null);
+  const svg = document.getElementById('map');
+  document.getElementById('map-count').textContent =
+    located.length + ' of ' + LEADS.length + ' leads have coordinates / '+
+    located.length + ' में से ' + LEADS.length + ' लीड के निर्देशांक हैं';
+
+  if(located.length===0){
+    svg.innerHTML = '<rect x="0" y="0" width="900" height="520" fill="#0f141b"/>'+
+      '<text x="450" y="260" text-anchor="middle" fill="#8b949e" font-size="15">'+
+      'No lead has coordinates, so there is nothing to place. / किसी लीड के निर्देशांक नहीं हैं.</text>';
+    return;
+  }
+
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  located.forEach(function(l){
+    minLat = Math.min(minLat, l.latitude); maxLat = Math.max(maxLat, l.latitude);
+    minLon = Math.min(minLon, l.longitude); maxLon = Math.max(maxLon, l.longitude);
+  });
+  const latPad = (maxLat-minLat)*0.12 + 0.0006;
+  const lonPad = (maxLon-minLon)*0.12 + 0.0006;
+  const bounds = {minLat:minLat-latPad, maxLat:maxLat+latPad,
+                  minLon:minLon-lonPad, maxLon:maxLon+lonPad};
+
+  let base = '<rect x="0" y="0" width="'+width+'" height="'+height+'" fill="#0f141b"/>';
+  for(let i=1;i<6;i++){
+    const gx = pad + i*(width-2*pad)/6;
+    const gy = pad + i*(height-2*pad)/6;
+    base += '<line x1="'+gx+'" y1="'+pad+'" x2="'+gx+'" y2="'+(height-pad)+'" stroke="#1c2128"/>';
+    base += '<line x1="'+pad+'" y1="'+gy+'" x2="'+(width-pad)+'" y2="'+gy+'" stroke="#1c2128"/>';
+  }
+  const road = [];
+  for(let i=0;i<=10;i++){
+    road.push((pad + i*(width-2*pad)/10)+','+(height-pad - Math.sin(i/10*Math.PI)*40));
+  }
+  base += '<polyline points="'+road.join(' ')+'" fill="none" stroke="#242c37" stroke-width="7"/>';
+  base += '<text x="'+pad+'" y="30" fill="#8b949e" font-size="12">'+
+    'Static base map / स्थिर नक्शा. No tiles, no network.</text>';
+  base += '<text x="'+pad+'" y="'+(height-14)+'" fill="#8b949e" font-size="11">'+
+    'Pin position is the location on the record, not a surveyed rooftop.</text>';
+
+  let pins = '';
+  located.forEach(function(lead){
+    const q = qinfo(quadrantOf(lead));
+    const point = project(lead, bounds, width, height, pad);
+    const selected = lead.id===state.selected ? ' selected' : '';
+    pins += '<g class="pin'+selected+'" data-id="'+esc(lead.id)+'">'+
+      shapeSvg(q.shape, point.x, point.y, q.color, lead.id===state.selected?8:6)+
+      '<title>'+esc(lead.name)+' | '+esc(q.en)+' | capacity '+num2(lead.capacity_kw)+
+      ' kW | payback '+num2(lead.payback_years)+' yr</title></g>';
+  });
+
+  svg.innerHTML = base + pins;
+  svg.querySelectorAll('.pin').forEach(function(node){
+    node.onclick = function(){ openLead(node.dataset.id); };
+  });
+
+  document.getElementById('legend').innerHTML = QUAD_ORDER.map(function(key){
+    const q = QUADS[key];
+    return '<span>'+shapeSvg(q.shape, 9, 9, q.color, 6)+esc(q.en)+' / '+
+      esc(q.hi)+'</span>';
+  }).join('');
+}
+
+function boot(){
+  document.querySelectorAll('.navbtn').forEach(function(button){
+    button.onclick = function(){ show(button.dataset.view); };
+  });
+  const back = document.getElementById('detail-back');
+  if(back) back.onclick = function(){ show('list'); };
+  document.getElementById('sort-score').onclick = function(){
+    if(state.sort==='score'){ state.dir = -state.dir; }
+    else { state.sort='score'; state.dir=-1; }
+    renderList();
+  };
+  document.getElementById('sort-payback').onclick = function(){
+    if(state.sort==='payback'){ state.dir = -state.dir; }
+    else { state.sort='payback'; state.dir=1; }
+    renderList();
+  };
+
+  if(DATA.error){
+    document.getElementById('error-text').textContent = DATA.error;
+    document.querySelectorAll('.view').forEach(function(section){
+      section.hidden = (section.id !== 'view-error');
+    });
+    document.getElementById('source-line').textContent = 'Data not available / डेटा उपलब्ध नहीं';
+    return;
+  }
+  if(LEADS.length===0){
+    document.querySelectorAll('.view').forEach(function(section){
+      section.hidden = (section.id !== 'view-empty');
+    });
+    document.getElementById('source-line').textContent =
+      'Zero leads to show / दिखाने के लिए शून्य लीड';
+    return;
+  }
+  show('list');
+}
+
+function summary(){
+  const counts = {};
+  LEADS.forEach(function(l){
+    const q = quadrantOf(l);
+    counts[q] = (counts[q]||0) + 1;
+  });
+  return 'Showing ' + LEADS.length + ' leads: ' + QUAD_ORDER.map(function(q){
+    return (counts[q]||0) + ' ' + q;
+  }).join(', ');
+}
+
+if(typeof globalThis !== 'undefined'){
+  globalThis.SOLAR_PAGE = {leads:LEADS, summary:summary, quadrantOf:quadrantOf};
+}
+if(typeof document !== 'undefined' && document.getElementById){
+  boot();
+}
+</script>
+</body>
+</html>
