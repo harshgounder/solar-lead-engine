@@ -115,6 +115,11 @@ mistakes them for something we introduced, and so the fix order is explicit.
     d8  the PVGIS parse stored `E_d`, which is kWh per square metre per DAY, in a
         field named annual. Fixed in brief 0001, with the shape now parsed by a
         callable that takes a recorded payload instead of requiring a network call.
+    d9  `core/limits.py`, adopted from our own earlier repo, runs as a script when
+        imported: no `__main__` guard, and `os.makedirs(OUT)` at module level.
+        Importing it creates a directory, writes a CSV and prints a table. Found
+        by the adoption differential, recorded in docs/ADOPTION-VERIFICATION.md.
+        Its output was byte-identical both times, so nothing was damaged.
 
 ## The task queue
 
@@ -126,6 +131,8 @@ mistakes them for something we introduced, and so the fix order is explicit.
         whichever path is wrong, so it needs a decision before it needs a patch.
     t10 record the fixed values as the new baseline: a 1,607 kWp roof returns
         2,250,234 kWh a year and 1,399.6 kWh per kWp, measured after the fix.
+    t11 wrap the script body of core/limits.py in a function behind a __main__
+        guard, so importing it has no side effect. Fixes d9.
     t3  write the README that runs from a cold clone
     t4  one command that a stranger can run with no keys and no network
     t5  the placement engine, the limits matrix, and the calibrated gate from our

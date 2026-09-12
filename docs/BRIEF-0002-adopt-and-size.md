@@ -167,12 +167,17 @@ a future defect and the reviewer needs the count.
 
 ## ACCEPTANCE, the exact commands the reviewer runs
 
+The interpreter with the dependencies is `/tmp/rival-venv/bin/python` (python
+3.11, fastapi, pydantic, numpy, pandas, geopandas, shapely, pyproj, pvlib,
+scikit-learn, pytest, httpx). The system `python3` has no pytest, so use the venv
+interpreter explicitly. Do not attempt to install anything.
+
 ```
 cd ~/solar-lead-engine
-python3 -m pytest -q                       # both suites, one command, all green
-python3 -m pytest tests/test_sizing.py -q  # the new rule tests
-python3 -m pytest tests/ -q                # the adopted conformal suite
-cd backend && python3 -m uvicorn app.main:app --port 8077   # must still boot
+/tmp/rival-venv/bin/python -m pytest -q                       # both suites, one command
+/tmp/rival-venv/bin/python -m pytest tests/test_sizing.py -q  # the new rule tests
+/tmp/rival-venv/bin/python -m pytest tests/ -q                # the adopted conformal suite
+cd backend && /tmp/rival-venv/bin/python -m uvicorn app.main:app --port 8077
 ```
 
 Then the reviewer will: flip `WATTS_PER_M2` to 100.0 in a scratch copy and
