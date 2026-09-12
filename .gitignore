@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# Secrets and local configuration
+.env
+.env.local
+*.key
+*.pem
+
+# Databases and local state
+*.db
+*.db-wal
+*.db-shm
+raah.db
+
+# Node and the frontend build
+node_modules/
+dist/
+.vite/
+
+# Generated artifacts and reports
+artifacts/*.parquet
+artifacts/*.arrow
+*.log
+
+# Editor and OS noise
+.DS_Store
+.idea/
+.vscode/
