@@ -288,112 +288,130 @@ def clamp(
 
 
 def calculate_financing_score(
-    solar_score,
-    payback_years,
-    irr_pct,
-    annual_solar_savings_rs,
-    annual_emi_rs,
     gst_registered,
     business_vintage_years,
-    credit_score,
-    sla
+    credit_score=None,
+    owned_roof=None,
+    rented_roof=None,
+    bill_count=None
 ):
+    """Score the CUSTOMER, not the array.
+
+    The project terms that used to live here (solar score, payback, IRR and
+    the savings-against-EMI comparison) duplicated what evaluate_sla already
+    checks and made this "finance" axis a re-measurement of the propensity
+    axis. Project eligibility has one home, evaluate_sla; this function reads
+    customer facts only. A fact that was never supplied is named in the
+    reasons, so a missing fact is visible rather than silently neutral.
+    """
 
     score = 50.0
 
     reasons = []
 
-    if solar_score >= (
-        sla.minimum_solar_score
-    ):
-        score += 8
-        reasons.append(
-            "solar project clears SLA"
-        )
-    else:
-        score -= 8
-        reasons.append(
-            "solar project below SLA"
-        )
-
-    if payback_years <= (
-        sla.max_payback_years
-    ):
+    # GST registration is the single strongest finance signal a micro or
+    # small business can supply: it is a verifiable trading identity.
+    if gst_registered is True:
         score += 12
         reasons.append(
-            "payback within SLA"
+            "GST registration available"
+        )
+    elif gst_registered is False:
+        score -= 8
+        reasons.append(
+            "no GST registration"
+        )
+    else:
+        reasons.append(
+            "GST registration not supplied"
+        )
+
+    # Business vintage proxies for the trading history a lender reads.
+    if business_vintage_years is None:
+        reasons.append(
+            "business vintage not supplied"
+        )
+    elif business_vintage_years >= 5:
+        score += 15
+        reasons.append(
+            "business vintage >= 5 years"
+        )
+    elif business_vintage_years >= 3:
+        score += 10
+        reasons.append(
+            "business vintage >= 3 years"
+        )
+    elif business_vintage_years >= 1:
+        score += 3
+        reasons.append(
+            "business vintage 1 to 3 years"
         )
     else:
         score -= 15
         reasons.append(
-            "payback exceeds SLA"
+            "business vintage < 1 year"
         )
 
-    if irr_pct >= (
-        sla.minimum_irr_pct
-    ):
-        score += 10
+    # A supplied bureau score moves the axis by half a point per point away
+    # from the neutral 50.
+    if credit_score is None:
         reasons.append(
-            "IRR clears SLA"
+            "credit score not supplied"
         )
     else:
-        score -= 10
-        reasons.append(
-            "IRR below SLA"
-        )
-
-    if (
-        annual_solar_savings_rs
-        >= annual_emi_rs
-    ):
-        score += 18
-        reasons.append(
-            "solar savings cover modeled EMI"
-        )
-    else:
-        score -= 20
-        reasons.append(
-            "EMI exceeds modeled savings"
-        )
-
-    if gst_registered is True:
-        score += 8
-        reasons.append(
-            "GST registration available"
-        )
-
-    if (
-        business_vintage_years
-        is not None
-    ):
-
-        if business_vintage_years >= 3:
-            score += 10
-            reasons.append(
-                "business vintage >= 3 years"
-            )
-
-        elif business_vintage_years < 1:
-            score -= 10
-            reasons.append(
-                "business vintage < 1 year"
-            )
-
-    if credit_score is not None:
-
         score += (
             credit_score - 50
-        ) * 0.35
-
+        ) * 0.5
         if credit_score >= 70:
             reasons.append(
                 "strong credit signal"
             )
-
         elif credit_score < 40:
             reasons.append(
                 "weak credit signal"
             )
+        else:
+            reasons.append(
+                "moderate credit signal"
+            )
+
+    # Site control: an owned roof needs no landlord consent, a rented one
+    # does, and an unanswered question counts as unanswered.
+    if owned_roof is True:
+        score += 10
+        reasons.append(
+            "owns the roof site"
+        )
+    elif owned_roof is False or rented_roof is True:
+        score -= 5
+        reasons.append(
+            "does not own the roof site"
+        )
+    else:
+        reasons.append(
+            "roof ownership not supplied"
+        )
+
+    # Bill history length is the lender's proof of payment behaviour.
+    if bill_count is None or bill_count < 1:
+        reasons.append(
+            "bill history length not supplied"
+        )
+    elif bill_count >= 12:
+        score += 10
+        reasons.append(
+            "bill history >= 12 months"
+        )
+    elif bill_count >= 3:
+        score += 5
+        reasons.append(
+            "bill history >= 3 months"
+        )
+    else:
+        score -= 5
+        reasons.append(
+            "bill history under 3 months"
+        )
 
     return (
         clamp(score),

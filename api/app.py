@@ -357,26 +357,6 @@ class LeadEngine:
 
             financing_score, financing_reasons = (
                 calculate_financing_score(
-                    solar_score=solar_score,
-
-                    payback_years=economics[
-                        "payback_years"
-                    ],
-
-                    irr_pct=economics[
-                        "irr_pct"
-                    ],
-
-                    annual_solar_savings_rs=(
-                        economics[
-                            "annual_solar_savings_rs"
-                        ]
-                    ),
-
-                    annual_emi_rs=(
-                        annual_emi
-                    ),
-
                     gst_registered=(
                         request.customer
                         .gst_registered
@@ -392,7 +372,15 @@ class LeadEngine:
                         .credit_score
                     ),
 
-                    sla=request.sla
+                    owned_roof=(
+                        request.customer
+                        .owned_roof
+                    ),
+
+                    bill_count=(
+                        request.customer
+                        .bill_count
+                    )
                 )
             )
 
@@ -1822,15 +1810,6 @@ async def financing_evaluate(
 
     score, reasons = (
         calculate_financing_score(
-            solar_score=request.solar_score,
-            payback_years=request.payback_years,
-            irr_pct=request.irr_pct,
-            annual_solar_savings_rs=(
-                request.annual_solar_savings_rs
-            ),
-            annual_emi_rs=(
-                request.annual_emi_rs
-            ),
             gst_registered=(
                 request.gst_registered
             ),
@@ -1839,8 +1818,7 @@ async def financing_evaluate(
             ),
             credit_score=(
                 request.credit_score
-            ),
-            sla=request.sla
+            )
         )
     )
 

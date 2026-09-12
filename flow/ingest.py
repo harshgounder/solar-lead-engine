@@ -432,17 +432,10 @@ class CandidateIngestor:
             sla=sla,
         )
 
-        annual_emi = capex["monthly_emi_rs"] * 12
         financing_score, financing_reasons = calculate_financing_score(
-            solar_score=solar_score,
-            payback_years=capex["payback_years"],
-            irr_pct=capex["irr_pct"],
-            annual_solar_savings_rs=capex["annual_savings_rs"],
-            annual_emi_rs=annual_emi,
             gst_registered=_as_bool(_pick(raw, "gst_registered")),
             business_vintage_years=_pick(raw, "business_vintage_years"),
             credit_score=None,
-            sla=sla,
         )
 
         sla_result = evaluate_sla(

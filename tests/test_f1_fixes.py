@@ -144,7 +144,10 @@ def test_w4_bright_but_unfinanceable_class_is_populated():
 
     The demo must contain at least one lead whose solar viability and
     propensity clear the bars while its financing signals do not, so the
-    bright roof nobody will lend against is on screen.
+    bright roof nobody will lend against is on screen. BRIEF-0006 W2 adds
+    the margin: the headline case must be clearly in its class, not balanced
+    on a threshold, so propensity is held at least 58 and financing at most
+    40.
     """
     from tools.build_page import generate_demo_leads
 
@@ -155,7 +158,11 @@ def test_w4_bright_but_unfinanceable_class_is_populated():
     ]
 
     assert risk, "the bright-but-unfinanceable class is unpopulated"
-    case = risk[0]
+    case = next(
+        (lead for lead in risk if lead["candidate_id"] == "RISK-01"),
+        risk[0],
+    )
     assert case["solar_score"] >= 55.0
-    assert case["propensity_score"] >= 55.0
+    assert case["propensity_score"] >= 58.0
+    assert case["financing_score"] <= 40.0
     assert case["financing_score"] < 50.0

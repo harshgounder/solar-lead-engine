@@ -74,8 +74,11 @@ DEMO_CANDIDATES = [
     # geometry and high solar viability, but thin finance signals (no GST, a
     # six-month vintage). The engine must place it in
     # high_propensity_finance_risk on its own; this is a real candidate, not
-    # a label.
-    ("RISK-01", "industrial", 3000, 8000, 300, False, 0.5, 9),
+    # a label. BRIEF-0006 W2: it is a commercial connection so its economics
+    # are unambiguously bright (propensity well clear of the 55 bar and of
+    # the 58 margin), while the customer facts stay thin, so the class is not
+    # balanced on a threshold.
+    ("RISK-01", "commercial", 3000, 8000, 300, False, 0.5, 9),
 ]
 
 # Centres for a 5 x 4 grid, in degrees. Small spacings keep the pins in a
@@ -107,11 +110,13 @@ def demo_candidate_records() -> list[dict]:
     return records
 
 
-def generate_demo_leads() -> list[dict]:
+def generate_demo_leads(records: list[dict] | None = None) -> list[dict]:
     """Run the demo candidates through the real ingest engine.
 
     A throwaway SQLite path keeps the build from touching raah.db. The
     engine writes there, we read the leads back, then the file is removed.
+    ``records`` lets a sensitivity test substitute a perturbed candidate set
+    while still running the real engine.
     """
     handle, db_path = tempfile.mkstemp(prefix="raah_build_page_", suffix=".db")
     os.close(handle)
@@ -119,10 +124,17 @@ def generate_demo_leads() -> list[dict]:
     os.environ["RAAH_DB_PATH"] = db_path
     try:
         from api.schemas import SLAProfile
+        from flow import store
         from flow.ingest import get_ingestor
 
+        # A second call in one process must not reuse the previous
+        # (already deleted) path the store cached at import, so point it at
+        # this run's file and recreate the schema.
+        store.DB_PATH = Path(db_path)
+        store.reset_db()
+
         result = get_ingestor().ingest(
-            records=demo_candidate_records(),
+            records=records if records is not None else demo_candidate_records(),
             sla=SLAProfile(),
             data_mode="offline",
         )
