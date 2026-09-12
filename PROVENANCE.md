@@ -84,11 +84,25 @@ mistakes them for something we introduced, and so the fix order is explicit.
     d5  33 compiled Python files and an unrelated zip archive are tracked.
     d6  the closed-loop learner fits a decision tree on all labelled rows with no
         held-out split, so its reported feature importance is in-sample.
+    d7  the two paths size a system differently. `ingest_engine.py` divides roof
+        area by 10 for kWp, which is 100 W per square metre. `building_engine.py`
+        divides usable area by 5, which is 200 W per square metre. A factor of 2
+        between two halves of the same product, found while writing brief 0001 and
+        left alone because that file was outside the brief's boundary.
+    d8  the PVGIS parse stored `E_d`, which is kWh per square metre per DAY, in a
+        field named annual. Fixed in brief 0001, with the shape now parsed by a
+        callable that takes a recorded payload instead of requiring a network call.
 
 ## The task queue
 
     t1  fix d1 and add a magnitude test that fails on a factor-of-1000 error
+        DONE, brief 0001. Six tests, G1 to G6. Proven to fail by mutation.
     t2  fix d2 and add the specific-yield band as a test, not a comment
+        DONE, brief 0001. The band is asserted in G3 and G1.
+    t9  resolve d7, the factor of 2 in capacity sizing. This changes generation on
+        whichever path is wrong, so it needs a decision before it needs a patch.
+    t10 record the fixed values as the new baseline: a 1,607 kWp roof returns
+        2,250,234 kWh a year and 1,399.6 kWh per kWp, measured after the fix.
     t3  write the README that runs from a cold clone
     t4  one command that a stranger can run with no keys and no network
     t5  the placement engine, the limits matrix, and the calibrated gate from our

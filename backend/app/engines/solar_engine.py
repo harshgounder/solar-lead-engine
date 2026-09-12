@@ -651,12 +651,19 @@ def analyze(
             building["pv_capacity_kw"]
         )
 
+        # Derivation and units. usable_area is square metres of roof. A
+        # module of efficiency 0.20 occupies 1 / 0.20 square metres per
+        # kWp, so usable_area * 0.20 is the installed kWp, the same
+        # pv_capacity_kw that building_engine computes separately. One kWp
+        # on a plane receiving I kWh per square metre per year, with a
+        # performance ratio of 0.86, produces I * 0.86 kWh per year.
+        # Therefore annual generation in kWh per year is
+        # pv_capacity_kw * I * 0.86. The 0.20 appears once, inside the
+        # kWp, and must not appear again.
         annual_generation = (
-            usable_area
+            pv_capacity
             * solar_irradiation
-            * 0.20
             * 0.86
-            / 1000
         )
 
         rows.append({

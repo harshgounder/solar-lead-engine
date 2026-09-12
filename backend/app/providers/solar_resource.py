@@ -93,6 +93,27 @@ class SolarResourceProvider:
 
         data = response.json()
 
+        return self._parse_pvgis(
+            data,
+            latitude,
+            longitude
+        )
+
+    def _parse_pvgis(
+        self,
+        data: dict[str, Any],
+        latitude: float | None = None,
+        longitude: float | None = None
+    ) -> dict[str, Any] | None:
+        """
+        Parse a PVGIS JSON payload. Separate from the request so the shape
+        can be checked without a network call.
+
+        PVGIS returns E_d in kWh per square metre per DAY and E_y in kWh
+        per kWp per YEAR, with peakpower pinned to 1. The annual plane
+        insolation is therefore E_d * 365, not E_d alone.
+        """
+
         outputs = (
             data
             .get("outputs", {})
@@ -116,25 +137,40 @@ class SolarResourceProvider:
         if annual_energy is None:
             return None
 
-        irradiation = (
+        daily_irradiation = (
             fixed.get(
                 "E_d"
             )
         )
 
-        if irradiation is None:
-            irradiation = (
-                annual_energy
-                / 0.20
+        if daily_irradiation is None:
+            # E_y is the annual yield per kWp, taken up to the plane in
+            # kWh per square metre via the performance ratio:
+            # kWp * I * 0.86. Invert it to recover I in kWh per square
+            # metre per year.
+            annual_irradiation = (
+                float(annual_energy)
                 / 0.86
             )
+        else:
+            annual_irradiation = (
+                float(daily_irradiation)
+                * 365.0
+            )
+
+        # Specific yield is already per kWp, so module efficiency is
+        # inside it and must not be multiplied in again.
+        specific_yield = float(annual_energy)
 
         return {
             "annual_irradiation_kwh_m2":
-                float(irradiation),
+                annual_irradiation,
 
             "annual_pv_yield_kwh_per_kw":
-                float(annual_energy),
+                specific_yield,
+
+            "specific_yield_kwh_per_kw":
+                specific_yield,
 
             "source":
                 "PVGIS",
@@ -242,10 +278,20 @@ class SolarResourceProvider:
                     annual_irradiation
                 ),
 
+            # Specific yield is kWh per kWp per year. The module
+            # efficiency is already inside it: one kWp on the plane
+            # receives annual_irradiation kWh per square metre per year
+            # and the 0.86 performance ratio turns that into kWh per kWp.
+            # Do not multiply by 0.20 a second time.
             "annual_pv_yield_kwh_per_kw":
                 float(
                     annual_irradiation
-                    * 0.20
+                    * 0.86
+                ),
+
+            "specific_yield_kwh_per_kw":
+                float(
+                    annual_irradiation
                     * 0.86
                 ),
 
@@ -310,10 +356,20 @@ class SolarResourceProvider:
                     annual_irradiation
                 ),
 
+            # Specific yield is kWh per kWp per year. The module
+            # efficiency is already inside it: one kWp on the plane
+            # receives annual_irradiation kWh per square metre per year
+            # and the 0.86 performance ratio turns that into kWh per kWp.
+            # Do not multiply by 0.20 a second time.
             "annual_pv_yield_kwh_per_kw":
                 float(
                     annual_irradiation
-                    * 0.20
+                    * 0.86
+                ),
+
+            "specific_yield_kwh_per_kw":
+                float(
+                    annual_irradiation
                     * 0.86
                 ),
 

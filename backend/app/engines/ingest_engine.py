@@ -526,11 +526,21 @@ def build_estimator():
 
         try:
             resource = ingestor._resource(lat, lon, "real")
-            specific_yield = float(
+            # Order of preference is unchanged: a dedicated annual_specific
+            # yield first, then the provider's specific_yield_kwh_per_kw.
+            # The provider now emits the latter with a corrected value, so
+            # this finds a real figure instead of dropping to the national
+            # fallback.
+            resource_yield = (
                 resource.get("annual_specific_yield")
-                or resource.get("specific_yield_kwh_per_kw") or 1450.0
+                or resource.get("specific_yield_kwh_per_kw")
             )
-            source = "pvgis_nasa"
+            if resource_yield is None:
+                specific_yield = 1450.0
+                source = "fallback_resource_unavailable"
+            else:
+                specific_yield = float(resource_yield)
+                source = str(resource.get("source") or "pvgis_nasa")
         except Exception:
             # Never fail a live conversation on a flaky upstream API.
             specific_yield, source = 1450.0, "fallback_resource_unavailable"
