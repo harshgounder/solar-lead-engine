@@ -1,0 +1,14 @@
+NOTICE
+
+The initial code in this repository was cloned from
+https://github.com/arkadeepnag/HackX, owner Arkadeep Nag, at commit
+e88d31758e4a5fc72957dcf3db63f25e51a84289, by his permission, and continued here
+under this name. Attribution for that base stays with him.
+
+Six modules were later adopted from our own earlier project, ~/hackx-solar at
+commit 4ceeca79d359958cb48c61311668beb7bef17d52:
+core/placement.py, core/conformal.py, core/limits.py, tools/falsify_precision.py,
+tools/textrules.py, tests/test_conformal.py.
+
+The upstream project carried no license, so all rights were reserved by default.
+No license has been chosen for this repository yet. It stays private until one is.
