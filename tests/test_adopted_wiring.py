@@ -24,7 +24,7 @@ def test_w1_conformal_imports_and_suite_is_collected():
     rather than the measured 16. A failure means the module cannot be
     imported, or the suite shrank below the count the brief recorded.
     """
-    import core.conformal as conformal
+    import core.decide as conformal
 
     assert callable(conformal.conformal_calibrate)
     assert callable(conformal.deployable_gate)

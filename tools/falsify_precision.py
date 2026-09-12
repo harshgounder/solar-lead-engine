@@ -15,7 +15,7 @@ import os
 import sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import numpy as np
-from core.conformal import conformal_calibrate, nonconformity
+from core.decide import conformal_calibrate, nonconformity
 
 rng = np.random.default_rng(0)
 

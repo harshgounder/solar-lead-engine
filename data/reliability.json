@@ -1,0 +1,10 @@
+{
+    "default": {
+        "saifi": 10,
+        "saidi_hours_per_customer_year": 12,
+        "maifi": null,
+        "source": "configured_default",
+        "spatial_level": "discom",
+        "confidence": 0.3
+    }
+}

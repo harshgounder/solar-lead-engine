@@ -5,7 +5,7 @@ import os
 import numpy as np
 import pytest
 
-from core.conformal import (
+from core.decide import (
     conformal_calibrate,
     conformal_gate,
     deployable_gate,

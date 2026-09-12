@@ -42,6 +42,9 @@ import sys
 
 import numpy as np
 
+from core.economics import capex_per_kw
+from core.resource import PERFORMANCE_RATIO
+
 # ---------------------------------------------------------------------------
 # CONFIGURATION. Every value is labelled SOURCED or ASSUMPTION.
 # ---------------------------------------------------------------------------
@@ -63,12 +66,13 @@ ALBEDO = 0.20
 
 # ASSUMPTION: module and cost figures. Indian rooftop market figures vary
 # widely; these are stated so they can be replaced with a quote.
+# D2. Turnkey capex per kW now has one home, core/economics.capex_per_kw,
+# keyed by segment (residential 64000, commercial/industrial 55000). Both
+# values are ASSUMPTION and a price check is owed.
+# D1. The one performance ratio now has one home,
+# core/resource.PERFORMANCE_RATIO at 0.86. It used to be 0.80 here.
 MODULE_W = 545                     # Wp, a current mainstream module
 MODULE_AREA_M2 = 2.58              # m2 per module
-MODULE_COST_INR = 64000            # Rs per kW installed, turnkey (ASSUMPTION)
-PERF_RATIO = 0.80                  # system losses: wiring, inverter, soiling,
-                                   # mismatch, temperature (ASSUMPTION, typical
-                                   # range 0.75 to 0.85 in Indian conditions)
 DEGRADATION = 0.005                # per year
 LIFETIME_YR = 25
 
@@ -77,8 +81,12 @@ CFA_BANDS = [(1, 30000), (2, 60000), (3, 78000)]   # (kW_threshold, Rs)
 
 # ASSUMPTION: tariffs. Only the Large Industry figure is SOURCED
 # (Rs 6.50/kWh, RERC FY2026-27 summary). Others are placeholders marked as such.
+# D5. Industrial tariff is the sourced 6.50 and is NOT reused for the
+# commercial segment. D6. Residential tariff is the MARGINAL rate for a
+# household above 500 kWh, 7.50, not an average across the slabs.
 TARIFF_INDUSTRIAL = 6.50           # SOURCED
-TARIFF_RESIDENTIAL = 7.00          # ASSUMPTION
+TARIFF_COMMERCIAL = 9.00           # ASSUMPTION: the provider's commercial slabs
+TARIFF_RESIDENTIAL = 7.50          # ASSUMPTION: marginal rate above 500 kWh
 SELF_CONSUMPTION_IND = 0.90        # ASSUMPTION
 SELF_CONSUMPTION_RES = 0.60        # ASSUMPTION
 
@@ -347,18 +355,24 @@ def economics(kw, tilt, surf_az, lat, ghi_d, dni_d, dhi_d, segment,
     #                           = insolation_annual x (eff x area_per_kw)
     #                           = insolation_annual x 1
     #   alternating current      = x PR
-    specific_yield = this_insol * 365.0 * PERF_RATIO
+    specific_yield = this_insol * 365.0 * PERFORMANCE_RATIO
     annual_kwh = specific_yield * kw
 
-    gross = kw * MODULE_COST_INR
+    gross = kw * capex_per_kw(segment)
     if segment == 'residential':
         subsidy = cfa(kw)
         net = gross - subsidy
         tariff, selfc = TARIFF_RESIDENTIAL, SELF_CONSUMPTION_RES
-    else:
+    elif segment == 'industrial':
         subsidy = 0
         net = gross
         tariff, selfc = TARIFF_INDUSTRIAL, SELF_CONSUMPTION_IND
+    else:
+        # D5: commercial is priced off the commercial slabs, not the sourced
+        # industrial figure.
+        subsidy = 0
+        net = gross
+        tariff, selfc = TARIFF_COMMERCIAL, SELF_CONSUMPTION_IND
     annual_saving = annual_kwh * tariff * selfc
     payback = net / annual_saving if annual_saving > 0 else float('inf')
     return {
@@ -432,7 +446,7 @@ def main():
     # Indian rooftop systems deliver roughly 1400 to 1700 kWh per kW per year.
     # A figure outside 1200 to 2000 is a unit or efficiency error, not a
     # finding, so refuse it here rather than print it.
-    sy_check = insol_opt * 365.0 * PERF_RATIO
+    sy_check = insol_opt * 365.0 * PERFORMANCE_RATIO
     if not (1200.0 <= sy_check <= 2000.0):
         print(f'\nPLAUSIBILITY GATE FAILED: implied specific yield '
               f'{sy_check:.0f} kWh/kW/yr, expected 1200 to 2000 for India.')
@@ -544,8 +558,10 @@ def main():
     print("\n" + '=' * 78)
     print("ASSUMPTIONS this report rests on. Attack these first.")
     print(f"  albedo {ALBEDO} ASSUMPTION              "
-          f"performance ratio {PERF_RATIO} ASSUMPTION")
-    print(f"  module cost Rs {MODULE_COST_INR}/kW ASSUMPTION   "
+          f"performance ratio {PERFORMANCE_RATIO} ASSUMPTION")
+    print(f"  module cost residential Rs {capex_per_kw('residential')}/kW, "
+          f"commercial and industrial Rs {capex_per_kw('commercial')}/kW "
+          f"ASSUMPTION   "
           f"module {MODULE_W} Wp, {MODULE_AREA_M2} m2 ASSUMPTION")
     print(f"  diffuse {JAIPUR_DHI_DAILY} kWh/m2/day ASSUMPTION   "
           f"min design altitude 15 deg ASSUMPTION")

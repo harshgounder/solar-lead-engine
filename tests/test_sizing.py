@@ -4,14 +4,16 @@ Each test states what a failure would mean. These are the tests the reviewer
 mutates: flipping ``WATTS_PER_M2`` to 100.0 must turn S1, S4 and G5 red.
 """
 
+import json
 import os
 import tempfile
 
 os.environ.setdefault("RAAH_DB_PATH", os.path.join(tempfile.mkdtemp(), "t.db"))
 
-from app.engines.ingest_engine import get_ingestor
-from app.engines.offer_engine import OfferAssumptions
-from app.models.schemas import SLAProfile
+from flow.ingest import get_ingestor
+from core.economics import OfferAssumptions
+from core.geometry import load_candidates
+from api.schemas import SLAProfile
 from core.sizing import (
     MODULE_M2,
     MODULE_WP,
@@ -99,6 +101,64 @@ def test_s4_ingest_and_discovery_paths_agree():
 
     assert ingest_kw > 0.0
     assert abs(ingest_kw - discovery_kw) / ingest_kw <= 0.01, (
+        ingest_kw,
+        discovery_kw,
+    )
+
+
+def test_d10_same_gross_roof_sizes_identically_on_both_paths(tmp_path):
+    """D10: one gross commercial roof, one usable fraction, one capacity.
+
+    Defect d10 was that the geometry path applied a flat 0.70 usable fraction
+    while the ingest path applied 0.80 for commercial, so the same roof sized
+    differently. Both now read core.sizing.usable_fraction, so a commercial
+    roof must size the same through load_candidates and through the ingest
+    path. The comparison uses the footprint area the geometry path measured,
+    so no rounding in the input can hide the disagreement.
+
+    A failure means the two paths disagree on the usable fraction or on the
+    sizing rule, which is d10 (or d7) returning.
+    """
+    side = 0.0005
+    feature = {
+        "type": "FeatureCollection",
+        "features": [{
+            "type": "Feature",
+            "properties": {"id": "D10-1", "building": "commercial"},
+            "geometry": {
+                "type": "Polygon",
+                "coordinates": [[
+                    [LON, LAT], [LON + side, LAT],
+                    [LON + side, LAT + side], [LON, LAT + side],
+                    [LON, LAT],
+                ]],
+            },
+        }],
+    }
+    path = tmp_path / "d10.geojson"
+    path.write_text(json.dumps(feature), encoding="utf-8")
+
+    buildings, _ = load_candidates(str(path), LAT, LON, 1000, 10)
+    gross_m2 = float(buildings["footprint_area_m2"].iloc[0])
+    discovery_kw = float(buildings["pv_capacity_kw"].iloc[0])
+
+    candidate = {
+        "id": "D10-1",
+        "latitude": LAT,
+        "longitude": LON,
+        "roof_area_m2": gross_m2,
+        "segment": "commercial",
+        "monthly_consumption_kwh": 1_000_000_000.0,
+        "shading_loss_pct": 1e-9,
+    }
+    lead = get_ingestor()._process(
+        candidate, 0, SLAProfile(), "offline", OfferAssumptions()
+    )
+    ingest_kw = float(lead["capacity_kw"])
+
+    assert discovery_kw > 0.0
+    assert abs(ingest_kw - discovery_kw) / discovery_kw <= 0.01, (
+        gross_m2,
         ingest_kw,
         discovery_kw,
     )
