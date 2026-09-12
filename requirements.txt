@@ -1,0 +1,18 @@
+# Direct dependencies, pinned to the versions the suites pass against.
+# Install into a virtualenv:  python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+fastapi==0.141.1
+uvicorn==0.52.4
+pydantic==2.13.5
+numpy==2.4.6
+pandas==3.0.5
+geopandas==1.1.4
+shapely==2.1.2
+pyproj==3.7.2
+pvlib==0.15.2
+scikit-learn==1.9.1
+requests==2.34.2
+pytest==9.1.1
+
+# Optional, only for the ERA5 pull. The engine runs without it.
+# netCDF4
+# xarray
