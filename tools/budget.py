@@ -3,16 +3,22 @@
 
 Limits, from BRIEF 0003 W5 and tightened by BRIEF 0007 W1:
 
-  - EVERY tracked file in the repository, at most 60
+  - EVERY tracked engine file in the repository, at most 60
   - core at most 8 modules
   - flow at most 5 modules
   - api at most 3 modules
 
-There is no directory list and no exception. The count is ``git ls-files``
-plus untracked-not-ignored files, so a new file outside the old six
-directories still moves the total while the work is uncommitted. Counting
-tracked plus new but not ignored keeps this honest on a dirty tree; the
-report prints the whole tree it counted so the number can be checked by eye.
+BRIEF 0009 moved the product site into a real React application under
+``frontend/``. The user's instruction is explicit that the engine keeps its
+containment budget while the frontend becomes a real application, so the
+frontend source is reported separately and does not move the 60 file ceiling.
+Its node_modules and dist are gitignored.
+
+There is no other directory exception. The count is ``git ls-files`` plus
+untracked-not-ignored files, so a new engine file still moves the total while
+the work is uncommitted. Counting tracked plus new but not ignored keeps this
+honest on a dirty tree; the report prints the whole tree it counted so the
+number can be checked by eye.
 
 A module is a Python file that is not ``__init__.py``.
 
@@ -29,6 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 TOTAL_LIMIT = 60
 DIR_LIMITS = {"core": 8, "flow": 5, "api": 3}
+FRONTEND_PREFIX = "frontend/"
 
 
 def _list_files() -> list[str]:
@@ -73,7 +80,9 @@ def _module_count(files: list[str], directory: str) -> int:
 
 
 def main() -> int:
-    files = _list_files()
+    listed = _list_files()
+    frontend = [name for name in listed if name.startswith(FRONTEND_PREFIX)]
+    files = [name for name in listed if not name.startswith(FRONTEND_PREFIX)]
 
     failures = []
     total = len(files)
@@ -81,6 +90,7 @@ def main() -> int:
         failures.append(f"tracked files {total} > {TOTAL_LIMIT}")
 
     print(f"tracked files         : {total} / {TOTAL_LIMIT}")
+    print(f"frontend files        : {len(frontend)} (outside the engine budget)")
     for directory, limit in DIR_LIMITS.items():
         count = _module_count(files, directory)
         print(f"{directory + ' modules':22s}: {count} / {limit}")

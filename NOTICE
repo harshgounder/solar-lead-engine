@@ -20,3 +20,13 @@ Vendored third party code, both files unmodified:
   Vendored so the page loads with no CDN request. Map tiles come from
   OpenStreetMap at runtime and are attributed on the map itself, as their
   licence requires.
+
+BRIEF 0009 replaced that single generated page with a real application under
+frontend/. It uses npm dependencies, each justified by a screen: maplibre-gl
+(BSD 3-Clause) for the map, react and react-dom (MIT), @tanstack/react-query
+(MIT), zustand (MIT), recharts (MIT), framer-motion (MIT), the radix-ui
+primitives (MIT), tailwindcss (MIT), and vite (MIT). The basemaps are loaded
+at runtime and attributed on the map itself: OpenFreeMap Liberty, MapLibre
+demotiles, OpenStreetMap raster (ODbL 1.0, OpenStreetMap contributors), and
+Esri World Imagery (Esri, Maxar, Earthstar Geographics). The basis panel on
+every lead also prints the licence for each engine source it depends on.

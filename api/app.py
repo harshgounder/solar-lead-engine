@@ -15,6 +15,7 @@ from fastapi import (
 )
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 
 from api.schemas import (
     AnalysisRequest,
@@ -71,6 +72,13 @@ from flow.ingest import (
     load_target_universe,
 )
 from flow.track import PolicyLearner, evaluate_event
+
+
+# BRIEF 0009. The built product site. `npm run build` writes frontend/dist,
+# and mounting it here is what lets one uvicorn process serve the whole
+# product at one origin, with no CORS and no second process. The guard keeps
+# the API importable before the first build, including inside the test suite.
+FRONTEND_DIST = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 
 
 # ---- merged from backend/app/engines/lead_engine.py ----
@@ -1662,7 +1670,7 @@ async def health():
         "service":
             "solar-lead-backend",
         "frontend":
-            False,
+            FRONTEND_DIST.is_dir(),
         "api_version":
             "v1"
     }
@@ -2105,4 +2113,14 @@ async def frontend_lead(
 
     return await get_lead(
         lead_id
+    )
+
+
+# BRIEF 0009. Mount the built site LAST so every /api and /health route above
+# wins the match. hash routing means the app needs no server-side fallback.
+if FRONTEND_DIST.is_dir():
+    app.mount(
+        "/",
+        StaticFiles(directory=str(FRONTEND_DIST), html=True),
+        name="frontend",
     )

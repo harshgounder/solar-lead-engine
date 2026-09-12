@@ -1,0 +1,67 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #070b12;
+  color: #e2e8f0;
+  font-feature-settings: 'tnum' 1;
+  -webkit-font-smoothing: antialiased;
+}
+
+.maplibregl-map {
+  font-family: inherit;
+}
+
+.maplibregl-popup-content {
+  background: #101827;
+  color: #e2e8f0;
+  border: 1px solid #2b3a52;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
+.maplibregl-popup-tip {
+  border-top-color: #101827 !important;
+}
+
+.maplibregl-ctrl-group {
+  background: #101827 !important;
+}
+
+.maplibregl-ctrl-group button + button {
+  border-top-color: #2b3a52 !important;
+}
+
+.maplibregl-ctrl-attrib {
+  background: rgba(7, 11, 18, 0.75) !important;
+}
+
+.maplibregl-ctrl-attrib a {
+  color: #93c5fd !important;
+}
+
+.scrollbar-thin::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #2b3a52;
+  border-radius: 8px;
+}
+
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
