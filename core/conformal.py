@@ -1,0 +1,290 @@
+"""Split-conformal DISPATCH / REVIEW / DROP gate for solar finance-ready leads.
+
+The pipeline must say "I do not know" loudly when it cannot prove a tie. This
+module provides split-conformal calibration on per-lead nonconformity scores,
+a three-way DISPATCH / REVIEW / DROP ladder, and a metrics panel exporter
+that stamps every number with a truth-tier label.
+
+The nonconformity score
+-----------------------
+Given a lead with a model score ``p`` in [0, 1] (propensity to be a viable
+lead) and a true label ``y`` in {0, 1} (1 means genuinely finance-ready), the
+nonconformity score ``s`` is::
+
+    s = 1 - p   if y == 1   (a genuinely good lead we scored low)
+    s = p       if y == 0   (a bad lead we scored high)
+
+Both branches always lie in [0, 1]. A low ``s`` means the model agreed with
+reality.
+
+The guarantee
+-------------
+For a new lead, if we act when ``s <= q_hat``, then over draws from the same
+distribution the nonconformity score is covered::
+
+    P(nonconformity score <= q_hat) >= 1 - alpha
+
+That marginal score coverage is the theorem. It is distribution-free and
+finite-sample valid under exchangeability.
+
+What is NOT guaranteed
+----------------------
+Precision among the dispatched leads is a different quantity and is not
+guaranteed. Precision is a function of how well the score separates the two
+classes and of the base rate. It must be measured on a held-out evaluation
+set, never asserted. A strong score can hold precision at 1.0 while a weak
+score collapses it to near the base rate, even when score coverage holds at
+every base rate.
+
+Exchangeability
+---------------
+The guarantee requires that calibration leads and test leads are
+exchangeable: both sets must be drawn from the same population.
+
+Pure numpy plus the standard library.
+
+Ambiguity policy: an empty test array returns an empty labels array without
+crashing; :func:`conformal_calibrate` raises ``ValueError`` on empty or
+non-finite input; :func:`metrics_panel` raises ``ValueError`` when
+``tier_label`` is not one of {0, 1, 2, 3, 4, 5}, where 0 is the unlabeled
+honesty tier that a live pipeline stamps when the manifest omits a tier.
+"""
+
+import datetime
+import json
+import subprocess
+
+import numpy as np
+
+GATE_NAME = "solar lead conformal gate"
+ALPHA_DEFAULT = 0.05
+ABSTAIN_PENALTY_DEFAULT = 1.5
+SEED_DEFAULT = 0
+
+
+def _git_sha():
+    """Current HEAD sha via git, or 'unknown' when unavailable."""
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], stderr=subprocess.DEVNULL)
+        return out.decode().strip()
+    except Exception:
+        return "unknown"
+
+
+def nonconformity(p, y):
+    """Nonconformity score ``s`` for a lead with model score ``p`` and label ``y``.
+
+    ``s = 1 - p`` when ``y == 1`` and ``s = p`` when ``y == 0``. Both branches
+    lie in [0, 1], and a low ``s`` means the model agreed with reality. The
+    function is vectorised over numpy arrays; scalar inputs return a Python
+    float.
+    """
+    p = np.asarray(p, dtype=np.float64)
+    y = np.asarray(y, dtype=np.float64)
+    s = np.where(y == 1, 1.0 - p, p)
+    if s.ndim == 0:
+        return float(s)
+    return s
+
+
+def conformal_calibrate(scores_cal, alpha=0.05):
+    """Split-conformal quantile of the calibration nonconformity scores.
+
+    ``q_hat`` is the k-th order statistic with ``k = ceil((n + 1)(1 - alpha))``,
+    the finite-sample-exact split-conformal quantile. ``scores_cal`` are the
+    nonconformity scores of held-out calibration leads. Raises ``ValueError``
+    if the input is empty or contains non-finite values.
+
+    Small-n behaviour (exactness): when ``k > n`` the exact order statistic
+    does not exist, so ``q_hat = +inf`` is returned. Coverage ``>= 1 - alpha``
+    then holds trivially and a downstream gate dispatches everything, which is
+    the honest conservative reading of a too-small calibration set. A finite
+    ``q_hat`` is returned only when ``k <= n``.
+    """
+    scores_cal = np.asarray(scores_cal, dtype=np.float64)
+    if scores_cal.size == 0:
+        raise ValueError("scores_cal is empty")
+    if not np.isfinite(scores_cal).all():
+        raise ValueError("scores_cal contains non-finite values")
+    n = scores_cal.size
+    k = int(np.ceil((n + 1) * (1.0 - alpha)))
+    if k > n:
+        return float("inf")
+    sorted_s = np.sort(scores_cal)
+    return float(sorted_s[k - 1])
+
+
+def conformal_gate(scores_test, q_hat, sigma_thr=None):
+    """Binary DISPATCH / DROP gate on test nonconformity scores.
+
+    DISPATCH iff ``score <= q_hat`` (and ``<= sigma_thr`` when provided); else
+    DROP. An empty ``scores_test`` returns an empty labels array.
+
+    A non-finite test score raises ``ValueError`` (one loud policy, shared
+    with :func:`conformal_calibrate`). NaN never compares ``<= q_hat``, so a
+    silent NaN pass would be DROP laundering rather than honesty; the module
+    refuses the input instead.
+    """
+    scores_test = np.asarray(scores_test, dtype=np.float64)
+    if scores_test.size == 0:
+        return np.array([], dtype=object)
+    if not np.isfinite(scores_test).all():
+        raise ValueError("scores_test contains non-finite values")
+    if sigma_thr is not None:
+        dispatch = (scores_test <= q_hat) & (scores_test <= sigma_thr)
+    else:
+        dispatch = scores_test <= q_hat
+    return np.where(dispatch, "DISPATCH", "DROP")
+
+
+def three_way_gate(scores_test, scores_cal, outliers_flag_cal, alpha=0.05,
+                   abstain_penalty=1.5):
+    """Three-way DISPATCH / REVIEW / DROP ladder on test nonconformity scores.
+
+    ``q_hat`` is calibrated on the inlier calibration scores (leads flagged by
+    ``outliers_flag_cal`` are excluded; if none remain, all are used). The
+    ladder is exact::
+
+        score <= q_hat                       -> DISPATCH
+        q_hat < score <= q_hat * penalty     -> REVIEW (a human looks)
+        score >  q_hat * penalty             -> DROP
+
+    REVIEW is neither trusted nor discarded. An empty ``scores_test`` returns
+    an empty labels array.
+
+    CONTRACT: ``scores_cal`` MUST be real calibration scores; passing
+    zeros or placeholders makes ``q_hat = 0`` and every pair DROPs (no REVIEW
+    band). A non-finite test score raises ``ValueError`` (one loud policy,
+    shared with :func:`conformal_calibrate`): NaN satisfies no branch of the
+    ladder, so it would otherwise come out as an uninitialised label slot.
+    """
+    scores_test = np.asarray(scores_test, dtype=np.float64)
+    if scores_test.size == 0:
+        return np.array([], dtype=object)
+    if not np.isfinite(scores_test).all():
+        raise ValueError("scores_test contains non-finite values")
+    scores_cal = np.asarray(scores_cal, dtype=np.float64)
+    outliers_flag_cal = np.asarray(outliers_flag_cal, dtype=bool)
+    inliers = scores_cal[~outliers_flag_cal]
+    if inliers.size == 0:
+        inliers = scores_cal
+    q_hat = conformal_calibrate(inliers, alpha)
+    hi = q_hat * abstain_penalty
+
+    labels = np.full(scores_test.size, "DROP", dtype=object)
+    labels[scores_test <= q_hat] = "DISPATCH"
+    labels[(scores_test > q_hat) & (scores_test <= hi)] = "REVIEW"
+    labels[scores_test > hi] = "DROP"
+    return labels
+
+
+def deployable_gate(p_test, q_hat, penalty=1.5):
+    """DISPATCH / REVIEW / DROP using only the model score. No labels needed.
+
+    At dispatch time a new lead has no true label ``y``, so the score-based
+    gates cannot run in production; they are backtesting tools. The standard
+    conformal prediction-set construction removes the need for ``y``. For a
+    new lead, label 1 is in the prediction set iff ``1 - p <= q_hat``, that
+    is iff ``p >= 1 - q_hat``, and label 0 is in the set iff ``p <= q_hat``.
+    The deployable ladder therefore uses only ``p``::
+
+        DISPATCH  p >= 1 - q_hat
+        REVIEW    1 - q_hat * penalty <= p < 1 - q_hat
+        DROP      p < 1 - q_hat * penalty
+
+    Equivalence: a dispatched lead has ``p >= 1 - q_hat``, hence
+    ``1 - p <= q_hat``, which is exactly the condition the score-based gate
+    applies when ``y == 1``. Dispatching on ``p`` alone is the same decision
+    the ex-post gate makes for a genuinely finance-ready lead, and that is
+    what makes this gate deployable rather than ex-post.
+
+    Pure numpy plus the standard library. An empty input returns an empty
+    labels array. A non-finite ``p`` raises ``ValueError`` (one loud policy,
+    shared with :func:`conformal_calibrate`).
+    """
+    p_test = np.asarray(p_test, dtype=np.float64)
+    if p_test.size == 0:
+        return np.array([], dtype=object)
+    if not np.isfinite(p_test).all():
+        raise ValueError("p_test contains non-finite values")
+    dispatch_thr = 1.0 - q_hat
+    drop_thr = 1.0 - q_hat * penalty
+    labels = np.full(p_test.size, "DROP", dtype=object)
+    labels[(p_test >= drop_thr) & (p_test < dispatch_thr)] = "REVIEW"
+    labels[p_test >= dispatch_thr] = "DISPATCH"
+    return labels
+
+
+def metrics_panel(scores, inliers, q_hat, tier_label, extra=None,
+                  alpha=ALPHA_DEFAULT, provenance_seed=SEED_DEFAULT):
+    """JSON-serialisable metrics panel stamped with a truth-tier label.
+
+    ``ece_proxy`` is ``|inlier_ratio - (1 - alpha)|``; ``alpha`` defaults to
+    ``ALPHA_DEFAULT`` and callers that calibrated at a different level must
+    pass the same ``alpha`` so the proxy basis matches. It is a PROXY only: it
+    does not bin by predicted probability, so it is an honest stand-in, not a
+    full calibration error. ``tier_label`` must be one of {0, 1, 2, 3, 4, 5}:
+    0 is the unlabeled honesty tier a live pipeline stamps when the manifest
+    omits a tier (an unlabeled chain must still export its panel), {1..5} are
+    the labeled tiers; any other value raises ``ValueError``.
+
+    ``provenance_seed`` is the seed actually used by the randomized stages of
+    the producing chain; it defaults to ``SEED_DEFAULT`` only for direct
+    callers without a chain, and a live pipeline passes its real seed so the
+    panel provenance never lies about randomness.
+    """
+    if tier_label not in (0, 1, 2, 3, 4, 5):
+        raise ValueError("tier_label must be one of {0,1,2,3,4,5}")
+    scores = np.asarray(scores, dtype=np.float64)
+    inliers = np.asarray(inliers, dtype=bool)
+    n_leads = int(scores.size)
+    n_inliers = int(inliers.sum())
+    inlier_ratio = float(n_inliers / n_leads) if n_leads else 0.0
+    rms_score = float(np.sqrt(np.mean(scores ** 2))) if n_leads else 0.0
+    sub = scores[inliers]
+    rms_inlier_score = float(np.sqrt(np.mean(sub ** 2))) if sub.size else 0.0
+    ece_proxy = float(abs(inlier_ratio - (1.0 - alpha)))
+
+    hi = q_hat * ABSTAIN_PENALTY_DEFAULT
+    if n_leads:
+        coverage_gates = {
+            "dispatch": float(np.mean(scores <= q_hat)),
+            "review": float(np.mean((scores > q_hat) & (scores <= hi))),
+            "drop": float(np.mean(scores > hi)),
+        }
+    else:
+        coverage_gates = {"dispatch": 0.0, "review": 0.0, "drop": 0.0}
+
+    panel = {
+        "n_leads": n_leads,
+        "n_inliers": n_inliers,
+        "inlier_ratio": inlier_ratio,
+        "rms_score": rms_score,
+        "rms_inlier_score": rms_inlier_score,
+        "q_hat": float(q_hat),
+        "ece_proxy": ece_proxy,
+        "coverage_gates": coverage_gates,
+        "tier_label": int(tier_label),
+        "gate_name": GATE_NAME,
+        "provenance": {
+            "date": datetime.date.today().isoformat(),
+            "git_sha": _git_sha(),
+            "seed": int(provenance_seed),
+        },
+    }
+    if extra:
+        panel.update(extra)
+    return panel
+
+
+def export_panel(panel, path):
+    """Write the panel dict to ``path`` as JSON with indent=2."""
+    with open(path, "w") as f:
+        json.dump(panel, f, indent=2)
+
+
+def load_panel(path):
+    """Read a panel dict back from a JSON file; round-trip exact."""
+    with open(path) as f:
+        return json.load(f)

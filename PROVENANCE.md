@@ -65,6 +65,29 @@ here is the opposite of that.
     not in this repo research corpora, idea banks, vendored trees, generated
                      inventory files, audit ledgers
 
+## Files adopted from our own earlier repository
+
+Six files were copied here verbatim from `~/hackx-solar` at commit
+`4ceeca79d359958cb48c61311668beb7bef17d52`, our own earlier project for the same
+problem statement. The copy was checked byte for byte against the source. Each
+file is listed with its blob hash at the source, so the exact revision is
+provable.
+
+    849cc3def094  scripts/placement-engine.py       -> core/placement.py
+    3765dcea623e  src/solar_conformal.py            -> core/conformal.py
+    af9d32437a22  scripts/lead-limits-matrix.py     -> core/limits.py
+    18379600cf4f  scripts/falsify-precision-claim.py -> tools/falsify_precision.py
+    295b82f71f14  scripts/textrules.py              -> tools/textrules.py
+    19cc0f6c345a  tests/test_solar_conformal.py     -> tests/test_conformal.py
+
+Why these six and not more: each already has a test or a hand-computed check
+behind it, none carries an absolute path, and all of them are pure numpy and
+standard library. The placement engine answers where the panels go, which the base
+repo cannot do at all. The conformal module is the calibrated gate. The limits
+matrix is the dispatch-cost economics, so a lead can be dropped for cost and not
+only for affordability. The falsifier is the test that refuted our own precision
+claim. The textrules module is the hygiene rulebook for laws L10 and L12.
+
 ## Known defects inherited with the base
 
 These are present in the upstream code as cloned. They are listed here so nobody
