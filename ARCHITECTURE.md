@@ -44,6 +44,14 @@ cost per funded customer.
         BLOCKED require a named reason. Enforcer: briefs carry the state.
     L10 no em dashes, no AI-tell words, in code, comments, strings, docs.
         Enforcer: make check grep sweep.
+    L11 the read-back rule. A write is not done when the command exits zero. It
+        is done when a different command reads the result off disk, in the same
+        turn. Enforcer: the loop in section 8 step 8, and every brief's
+        acceptance block names the read-back, not the exit code.
+    L12 publish the kills. A refuted claim is an asset and goes in docs/KILLS.md
+        with the measurement that killed it. Enforcer: the brief template has a
+        kills line, and a brief with an empty kills line when a claim moved is
+        incomplete.
 
 ## 3. The target tree
 
@@ -63,14 +71,20 @@ solar-lead-engine/
 
   core/                    pure functions. no IO, no HTTP, no clock, no store
     geometry.py            roof from footprint, shading
+    placement.py           panel layout, row spacing, tilt, ground coverage ratio
     resource.py            sun angles, plane insolation, provider cache
     yield.py               capacity and generation. THE sizing rule lives here
-    economics.py           tariff, savings, subsidy, EMI, payback, IRR
-    decide.py              two-axis scores, the gate, the calibration
+    economics.py           tariff, savings, subsidy, EMI, payback, IRR, and the
+                           dispatch-cost table: cost per lead worked, expected
+                           value per lead, max net value per cell
+    decide.py              two-axis scores, the gate, the calibration, the
+                           plausibility veto, and the drop for economics
     evidence.py            the value-plus-basis wrapper and its contract
 
   flow/                    IO and state. no business maths
     ingest.py              candidates to leads
+    funnel.py              the qualification conversation. problem-statement
+                           beat 2, already running upstream, left working
     route.py               assignment, capacity guardrail, visit selection
     track.py               lifecycle, leakage, cost per funded customer
     store.py               SQLite. the only place state lives
@@ -95,9 +109,14 @@ solar-lead-engine/
     demo/                  generated, untracked
 ```
 
-Eleven product modules across core, flow and api, where `backend/app` now holds
+Thirteen product modules across core, flow and api, where `backend/app` now holds
 thirty-two Python files, of which fourteen are engines and six are providers.
 Ten test files, where there are now five.
+
+Every idea, method and tactic from our earlier work is tracked in `ROADMAP.md`,
+with a ring, a home and a status, including the ones this plan consciously does
+not build and the reason for each. That file is the answer to "did anything get
+left out". Nothing is only in someone's head.
 
 ## 4. The data flow
 
@@ -145,6 +164,13 @@ One direction, no cycles. `core` never imports `flow`, `flow` never imports
       shade_fraction(roof, neighbours) -> float
       shade_from_image(img, mask) -> ShadeMap          (M5, optional path)
 
+    core/placement.py
+      layout(roof, tilt, azimuth) -> Placement(rows, pitch, panels, kwp)
+      optimum_tilt_azimuth(lat, lon) -> (tilt, azimuth)
+      ground_coverage_ratio(tilt, pitch) -> float      (lifted from our own
+                                                       563-line engine, which the
+                                                       base repo has no match for)
+
     core/resource.py
       sun_series(lat, lon) -> SunSeries                (angles computed, never assumed)
       plane_insolation(sun, tilt, azimuth) -> kWh/m2/yr
@@ -161,12 +187,18 @@ One direction, no cycles. `core` never imports `flow`, `flow` never imports
       emi(principal, rate, years) -> rs/month
       payback(...) -> years
       irr(cashflows) -> pct
+      dispatch_cost(...) -> rs per lead worked
+      value_per_lead(...) -> rs          (expected value at a stated conversion rate)
+      max_net_per_cell(...) -> rs        (the limits matrix, as a function)
 
     core/decide.py
       calibrate(residuals, alpha) -> q_hat             (n_cal >= 19 at 0.05, said out loud)
+      plausibility_veto(lead) -> breach | None         (a suspiciously perfect lead)
       score_solar(...) -> 0..100
       score_finance(...) -> 0..100
-      gate(solar, finance, q_hat) -> decision + reason_codes
+      gate(solar, finance, value, cost, q_hat) -> decision + reason_codes
+        the economics term is what lets a lead be dropped because working it
+        costs more than it is worth, not only because it cannot be financed
 
     core/evidence.py
       ev(value, basis, source) -> dict                 (basis: sourced | computed | assumed)
@@ -176,6 +208,10 @@ One direction, no cycles. `core` never imports `flow`, `flow` never imports
       from_records(rows) -> [Lead]
       from_file(path) -> [Lead]
 
+    flow/funnel.py
+      step(session, message) -> reply + session        (the qualification
+                                                        conversation, worked in
+                                                        upstream and kept)
     flow/route.py
       assign(lead, partners) -> partner_id | None
       select_visits(leads, budget, min_distance) -> [lead_id]   (M3, ANMS)
@@ -217,10 +253,16 @@ but with unknowns.
         endpoint returns 2,250,234 kWh for a 1,607 kWp roof. VERIFIED.
 
     M1  the spine. Move the fourteen engines and six providers into the seven core
-        units and four flow units, keep behaviour identical except the d7 sizing
-        decision, add README, Makefile, COUNTS.json, tools/budget.py, and the
-        check suite.
-        Gate: make check green, all 43 tests still green, tracked files <= 60.
+        units and five flow units, keep behaviour identical except the d7 sizing
+        decision. Two lifts come with it because they are cheap and load-bearing:
+        the qualification conversation into flow/funnel (it already works
+        upstream, and it is problem-statement beat 2), and our own 563-line
+        placement engine into core/placement (the base has no match for it).
+        Also in M1: README, Makefile, COUNTS.json, docs/KILLS.md,
+        COUNT-MISSING.md, tools/budget.py, and the check suite including the
+        frozen negative suite and the plausibility veto.
+        Gate: make check green, all 43 tests still green, tracked files <= 60,
+        and the read-back named in the brief for every claim.
         Risk: the move is the biggest single change. Mitigation: keep each old
         module as a one-line re-export until the suites pass, then remove them in
         the same brief.  conf 0.85
