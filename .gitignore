@@ -31,3 +31,6 @@ artifacts/*.arrow
 .DS_Store
 .idea/
 .vscode/
+
+# Generated demo data, rebuilt by backend/scripts/make_demo_data.py
+backend/demo_data/
