@@ -113,13 +113,13 @@ export default function Leads() {
     const url = URL.createObjectURL(blob)
     const anchor = document.createElement('a')
     anchor.href = url
-    anchor.download = 'prabha-leads.csv'
+    anchor.download = 'solar-lead-engine-leads.csv'
     anchor.click()
     URL.revokeObjectURL(url)
   }
 
   const bulkAssign = async () => {
-    setAssignNote('routing selected leads through /api/v1/partners/route')
+    setAssignNote('routing selected leads to partners')
     let routed = 0
     let failed = 0
     for (const lead of selectedLeads) {
@@ -143,8 +143,8 @@ export default function Leads() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-slate-100">Lead console</h1>
-        <span className="text-xs text-slate-400">
+        <h1 className="text-lg font-semibold text-text">Lead console</h1>
+        <span className="text-xs text-text-muted">
           {data ? `${data.total} leads match the filter` : 'reading the engine'}
         </span>
         {isFetching && <Spinner label="refreshing" />}
@@ -158,23 +158,23 @@ export default function Leads() {
               setRoutingClass((current) => (current === key ? '' : key))
               setOffset(0)
             }}
-            className={`rounded-lg border px-3 py-2 text-left transition-colors ${
+            className={`rounded-sm border px-3 py-2 text-left transition-colors ${
               routingClass === key
-                ? 'border-solar-500 bg-ink-800'
-                : 'border-ink-700 bg-ink-850 hover:border-ink-600'
+                ? 'border-amber bg-surface-raised'
+                : 'border-line bg-surface-raised hover:border-line'
             }`}
           >
-            <span className="flex items-center gap-2 text-xs text-slate-300">
+            <span className="flex items-center gap-2 text-xs text-text-muted">
               <span
                 className="h-2.5 w-2.5 rounded-full"
                 style={{ background: routingMeta(key).hex }}
               />
               {routingMeta(key).label}
             </span>
-            <span className="mt-1 block text-lg font-semibold tabular-nums text-slate-100">
+            <span className="mt-1 block text-lg font-semibold tabular-nums text-text">
               {counts[key] ?? 0}
             </span>
-            <span className="block text-[10px] text-slate-500">
+            <span className="block text-label text-text-faint">
               of {all.data?.total ?? 0} shown
             </span>
           </button>
@@ -199,7 +199,7 @@ export default function Leads() {
       >
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <label className="block">
-            <span className="text-[11px] uppercase tracking-wider text-slate-400">
+            <span className="text-label uppercase tracking-wider text-text-muted">
               Minimum propensity
             </span>
             <input
@@ -211,11 +211,11 @@ export default function Leads() {
                 setMinPropensity(Number(event.target.value))
                 setOffset(0)
               }}
-              className="mt-1 w-full rounded-md border border-ink-600 bg-ink-900 px-2.5 py-1.5 text-sm text-slate-100 outline-none focus:border-solar-500"
+              className="mt-1 w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-text outline-none focus:border-amber"
             />
           </label>
           <label className="block">
-            <span className="text-[11px] uppercase tracking-wider text-slate-400">
+            <span className="text-label uppercase tracking-wider text-text-muted">
               Routing class
             </span>
             <Select
@@ -235,7 +235,7 @@ export default function Leads() {
             </Select>
           </label>
           <label className="block">
-            <span className="text-[11px] uppercase tracking-wider text-slate-400">
+            <span className="text-label uppercase tracking-wider text-text-muted">
               Pincode
             </span>
             <input
@@ -245,12 +245,12 @@ export default function Leads() {
                 setOffset(0)
               }}
               placeholder="302022"
-              className="mt-1 w-full rounded-md border border-ink-600 bg-ink-900 px-2.5 py-1.5 text-sm text-slate-100 outline-none focus:border-solar-500"
+              className="mt-1 w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-text outline-none focus:border-amber"
             />
           </label>
         </div>
         {assignNote && (
-          <p className="mt-2 text-[11px] text-slate-400">{assignNote}</p>
+          <p className="mt-2 text-label text-text-muted">{assignNote}</p>
         )}
       </Card>
 
@@ -286,7 +286,7 @@ export default function Leads() {
         >
           <div className="overflow-x-auto">
             <table className="w-full min-w-[1060px] text-left text-xs">
-              <thead className="bg-ink-900 text-[10px] uppercase tracking-wider text-slate-400">
+              <thead className="bg-surface text-label uppercase tracking-wider text-text-muted">
                 <tr>
                   <th className="px-2 py-2">
                     <input
@@ -345,7 +345,7 @@ export default function Leads() {
                   return (
                     <tr
                       key={lead.lead_id}
-                      className="border-t border-ink-800 hover:bg-ink-800/40"
+                      className="border-t border-line hover:bg-surface-raised/40"
                     >
                       <td className="px-2 py-2">
                         <input
@@ -357,27 +357,27 @@ export default function Leads() {
                       </td>
                       <td className="px-2 py-2">
                         <button
-                          className="text-left text-slate-200 hover:text-solar-400"
+                          className="text-left text-text hover:text-amber"
                           onClick={() => goTo('lead', lead.lead_id)}
                         >
                           {lead.entity_name ?? lead.lead_id}
-                          <span className="block text-[10px] text-slate-500">
+                          <span className="block text-label text-text-faint">
                             {lead.lead_id}
                           </span>
                         </button>
                       </td>
-                      <td className="px-2 py-2 text-slate-400">{lead.pincode ?? 'none'}</td>
-                      <td className="px-2 py-2 text-slate-400">{titleCase(lead.segment)}</td>
-                      <td className="px-2 py-2 text-right tabular-nums text-slate-200">
+                      <td className="px-2 py-2 text-text-muted">{lead.pincode ?? 'none'}</td>
+                      <td className="px-2 py-2 text-text-muted">{titleCase(lead.segment)}</td>
+                      <td className="px-2 py-2 text-right tabular-nums text-text">
                         {num(lead.capacity_kw ?? lead.pv_capacity_kw, 1)}
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums text-slate-200">
+                      <td className="px-2 py-2 text-right tabular-nums text-text">
                         {score(lead.propensity_score)}
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums text-slate-200">
+                      <td className="px-2 py-2 text-right tabular-nums text-text">
                         {score(lead.financing_score)}
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums text-slate-200">
+                      <td className="px-2 py-2 text-right tabular-nums text-text">
                         {num(lead.payback_years, 2)}
                       </td>
                       <td className="px-2 py-2">
@@ -389,10 +389,10 @@ export default function Leads() {
                           {meta.short}
                         </Pill>
                       </td>
-                      <td className="px-2 py-2 text-right tabular-nums text-slate-200">
+                      <td className="px-2 py-2 text-right tabular-nums text-text">
                         {inr(lead.net_monthly_benefit_rs)}
                       </td>
-                      <td className="px-2 py-2 text-slate-400">{lead.status ?? 'new'}</td>
+                      <td className="px-2 py-2 text-text-muted">{lead.status ?? 'new'}</td>
                     </tr>
                   )
                 })}

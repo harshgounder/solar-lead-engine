@@ -1,3 +1,4 @@
+import { PALETTE } from './palette'
 import type { RoutingClass } from './types'
 
 export interface RoutingMeta {
@@ -19,28 +20,28 @@ export const ROUTING: Record<RoutingClass, RoutingMeta> = {
     key: 'high_priority',
     label: 'High priority',
     short: 'Route now',
-    hex: '#22c55e',
+    hex: PALETTE.quadrantNow,
     description: 'Clears every screen: visit first.',
   },
   high_propensity_finance_risk: {
     key: 'high_propensity_finance_risk',
     label: 'Financing risk',
     short: 'Will fail underwriting',
-    hex: '#ef4444',
+    hex: PALETTE.quadrantUnderwriting,
     description: 'Wants solar, cannot borrow. Fix the file, not the visit.',
   },
   low_propensity_financeable: {
     key: 'low_propensity_financeable',
     label: 'Financeable',
     short: 'Needs warming',
-    hex: '#3b82f6',
+    hex: PALETTE.quadrantWarming,
     description: 'Bankable, but the economics need a conversation.',
   },
   discard_or_nurture: {
     key: 'discard_or_nurture',
     label: 'Discard or nurture',
     short: 'Nurture only',
-    hex: '#64748b',
+    hex: PALETTE.quadrantNurture,
     description: 'Neither screen clears today.',
   },
 }

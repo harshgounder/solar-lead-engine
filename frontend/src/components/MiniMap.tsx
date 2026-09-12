@@ -1,3 +1,4 @@
+import { PALETTE } from '../lib/palette'
 import { useEffect, useRef } from 'react'
 import maplibregl from 'maplibre-gl'
 import { coveragePolygon, BASEMAPS, SITAPURA, type BasemapKey } from '../lib/mapStyles'
@@ -52,12 +53,12 @@ export default function MiniMap({
         type: 'line',
         source: 'coverage',
         paint: {
-          'line-color': '#f7c948',
+          'line-color': PALETTE.amber,
           'line-width': 1.5,
           'line-dasharray': [3, 2],
         },
       })
-      new maplibregl.Marker({ color: '#f7c948' })
+      new maplibregl.Marker({ color: PALETTE.amber })
         .setLngLat([longitude, latitude])
         .addTo(map)
     })
@@ -69,7 +70,7 @@ export default function MiniMap({
     return (
       <div
         style={{ height }}
-        className="flex items-center justify-center rounded-lg border border-dashed border-ink-600 text-xs text-slate-500"
+        className="flex items-center justify-center rounded-sm border border-dashed border-line text-xs text-text-faint"
       >
         No coordinate on this lead, so there is nothing to place on a map.
       </div>
@@ -77,10 +78,10 @@ export default function MiniMap({
   }
 
   return (
-    <div className="overflow-hidden rounded-lg border border-ink-700">
+    <div className="overflow-hidden rounded-sm border border-line">
       <div ref={container} style={{ height }} />
       {label && (
-        <div className="border-t border-ink-700 bg-ink-900 px-2 py-1 text-[11px] text-slate-500">
+        <div className="border-t border-line bg-surface px-2 py-1 text-label text-text-faint">
           {label}
         </div>
       )}

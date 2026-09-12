@@ -34,7 +34,7 @@ export default function LeadDetailBody({ lead }: { lead: Lead }) {
         <Pill tone={lead.sla_eligible ? 'green' : 'slate'}>
           {lead.sla_eligible ? 'SLA eligible' : 'SLA not met'}
         </Pill>
-        <span className="text-[11px] text-slate-500">
+        <span className="text-label text-text-faint">
           {coords(lead.latitude, lead.longitude)} | {lead.pincode ?? 'no pincode'}
         </span>
       </div>
@@ -84,7 +84,7 @@ export default function LeadDetailBody({ lead }: { lead: Lead }) {
             />
           </div>
           {capex && capex.incentives.incentive_type === 'accelerated_depreciation' && (
-            <p className="mt-3 rounded-lg border border-ink-700 bg-ink-900/60 px-3 py-2 text-[11px] text-slate-400">
+            <p className="mt-3 rounded-sm border border-line bg-surface/60 px-3 py-2 text-label text-text-muted">
               Year 1 accelerated depreciation shield {inr(capex.incentives.year1_tax_shield_rs)}.
               This is a tax position, not a cash grant, and is not netted into capex.
             </p>
@@ -138,13 +138,13 @@ export default function LeadDetailBody({ lead }: { lead: Lead }) {
                     className={`flex ${inbound ? 'justify-start' : 'justify-end'}`}
                   >
                     <div
-                      className={`max-w-[85%] rounded-lg px-3 py-2 text-xs ${
+                      className={`max-w-[85%] rounded-sm px-3 py-2 text-xs ${
                         inbound
-                          ? 'bg-ink-700 text-slate-100'
-                          : 'bg-solar-500/15 text-solar-400'
+                          ? 'bg-line text-text'
+                          : 'bg-amber/15 text-amber'
                       }`}
                     >
-                      <div className="mb-0.5 text-[10px] uppercase tracking-wider text-slate-400">
+                      <div className="mb-0.5 text-label uppercase tracking-wider text-text-muted">
                         {inbound ? 'customer' : 'engine'} | {dateTime(message.created_at)}
                       </div>
                       {message.body}

@@ -22,23 +22,23 @@ export default function Shell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="flex min-h-full flex-col">
-      <header className="sticky top-0 z-30 border-b border-ink-700 bg-ink-950/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2.5">
+    <div className="flex min-h-full flex-col bg-ink">
+      <header className="sticky top-0 z-30 border-b border-line bg-ink/92 backdrop-blur">
+        <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-5 gap-y-2 px-5 py-3">
           <button
             onClick={() => go('landing')}
-            className="flex items-center gap-2 text-left"
+            className="flex items-center gap-2.5 text-left"
             title="Back to the pitch page"
           >
-            <span className="flex h-7 w-7 items-center justify-center rounded-md bg-solar-500 text-sm font-black text-ink-950">
-              P
+            <span className="flex h-6 w-6 items-center justify-center rounded-sm bg-amber">
+              <span className="block h-2.5 w-2.5 rounded-pill bg-ink" />
             </span>
             <span>
-              <span className="block text-sm font-bold leading-4 text-slate-100">
-                Prabha
+              <span className="block text-xs font-semibold leading-4 text-text">
+                Solar Lead Engine
               </span>
-              <span className="block text-[10px] uppercase tracking-wider text-slate-500">
-                Solar lead intelligence
+              <span className="label-caps block text-text-faint">
+                Rooftop solar intelligence
               </span>
             </span>
           </button>
@@ -48,10 +48,10 @@ export default function Shell({ children }: { children: ReactNode }) {
               <button
                 key={item.key}
                 onClick={() => go(item.key)}
-                className={`rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                className={`rounded-sm px-2.5 py-1.5 label-caps transition-colors duration-150 ease-scene ${
                   screen === item.key
-                    ? 'bg-ink-700 text-solar-400'
-                    : 'text-slate-400 hover:bg-ink-800 hover:text-slate-200'
+                    ? 'bg-surface-raised text-amber'
+                    : 'text-text-muted hover:bg-surface hover:text-text'
                 }`}
               >
                 {item.label}
@@ -59,20 +59,17 @@ export default function Shell({ children }: { children: ReactNode }) {
             ))}
           </nav>
 
-          <div className="ml-auto hidden text-right text-[10px] uppercase tracking-wider text-slate-500 sm:block">
-            Live engine at /api/v1
+          <div className="ml-auto hidden label-caps text-text-faint sm:block">
+            Live engine
           </div>
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-[1600px] flex-1 px-4 py-5">
-        {children}
-      </main>
+      <main className="mx-auto w-full max-w-[1400px] flex-1 px-5 py-6">{children}</main>
 
-      <footer className="border-t border-ink-800 px-4 py-3 text-[11px] text-slate-500">
-        <div className="mx-auto max-w-[1600px]">
+      <footer className="border-t border-line px-5 py-4 label-caps text-text-faint">
+        <div className="mx-auto max-w-[1400px]">
           Every number carries its source. Basemaps are attributed on the map.
-          See the basis panel on any lead for the full licence list.
         </div>
       </footer>
     </div>

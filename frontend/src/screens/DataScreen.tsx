@@ -93,14 +93,14 @@ export default function DataScreen() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-slate-100">Data ingest</h1>
+        <h1 className="text-lg font-semibold text-text">Data ingest</h1>
         {(candidates.isPending || fileIngest.isPending) && <Spinner label="ingesting" />}
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card
           title="Ingest candidate records"
-          subtitle="POST /api/v1/ingest/candidates, offline mode, the same call the seed uses"
+          subtitle="Offline ingest of candidate records, the same call the seed uses"
         >
           <Field label="JSON records">
             <Textarea rows={12} value={text} onChange={(event) => setText(event.target.value)} />
@@ -131,14 +131,14 @@ export default function DataScreen() {
         <div className="space-y-4">
           <Card
             title="Upload a file"
-            subtitle="POST /ingest/candidates with rows parsed in the browser, or POST /ingest/file by server path"
+            subtitle="Candidate rows parsed in the browser, or a server-side file path"
           >
             <input
               ref={fileInput}
               type="file"
               accept=".csv,text/csv"
               onChange={onFile}
-              className="block w-full cursor-pointer rounded-md border border-ink-600 bg-ink-900 px-2.5 py-1.5 text-xs text-slate-300"
+              className="block w-full cursor-pointer rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs text-text-muted"
             />
             <div className="mt-3">
               <Field label="Or a path on the server" hint="the API reads the file from disk">
@@ -162,7 +162,7 @@ export default function DataScreen() {
                 </Button>
               </div>
             </div>
-            {fileNote && <p className="mt-2 text-[11px] text-slate-400">{fileNote}</p>}
+            {fileNote && <p className="mt-2 text-label text-text-muted">{fileNote}</p>}
             {fileIngest.isError && (
               <div className="mt-3">
                 <ErrorState message={describeError(fileIngest.error)} />
@@ -178,11 +178,11 @@ export default function DataScreen() {
             )}
           </Card>
 
-          <Card title="What landed" subtitle="Total on file right now, from GET /api/v1/leads">
+          <Card title="What landed" subtitle="Total on file right now, from the live engine">
             <Metric
               label="Leads on file"
               value={leads.data?.total ?? 0}
-              basis="GET /api/v1/leads total"
+              basis="lead records total"
             />
             {lastResponse && (
               <div className="mt-3">
@@ -202,19 +202,19 @@ export default function DataScreen() {
 
       <Card
         title="Accepted schema"
-        subtitle="GET /ingest/schema, the aliases ingestion understands"
+        subtitle="The aliases the ingestion layer understands"
       >
         {schema.isLoading && <Spinner />}
         {schema.isError && <ErrorState message={describeError(schema.error)} />}
         {schema.data && (
           <div className="space-y-4">
             <div>
-              <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+              <h3 className="mb-1.5 text-label font-semibold uppercase tracking-wider text-text-muted">
                 Accepted aliases
               </h3>
-              <div className="overflow-x-auto rounded-lg border border-ink-700">
+              <div className="overflow-x-auto rounded-sm border border-line">
                 <table className="w-full min-w-[520px] text-left text-xs">
-                  <thead className="bg-ink-900 text-[10px] uppercase tracking-wider text-slate-400">
+                  <thead className="bg-surface text-label uppercase tracking-wider text-text-muted">
                     <tr>
                       <th className="px-2.5 py-1.5">Field</th>
                       <th className="px-2.5 py-1.5">Aliases</th>
@@ -224,9 +224,9 @@ export default function DataScreen() {
                     {Object.entries(
                       (schema.data.accepted_aliases ?? {}) as Record<string, string[]>,
                     ).map(([field, aliases]) => (
-                      <tr key={field} className="border-t border-ink-800">
-                        <td className="px-2.5 py-1.5 font-medium text-slate-200">{field}</td>
-                        <td className="px-2.5 py-1.5 text-slate-400">
+                      <tr key={field} className="border-t border-line">
+                        <td className="px-2.5 py-1.5 font-medium text-text">{field}</td>
+                        <td className="px-2.5 py-1.5 text-text-muted">
                           {(aliases as string[]).join(', ')}
                         </td>
                       </tr>
@@ -237,10 +237,10 @@ export default function DataScreen() {
             </div>
             {typeof schema.data.example === 'object' && schema.data.example !== null && (
               <div>
-                <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                <h3 className="mb-1.5 text-label font-semibold uppercase tracking-wider text-text-muted">
                   Example record
                 </h3>
-                <pre className="overflow-auto rounded-lg border border-ink-700 bg-ink-900 p-3 text-[11px] text-slate-300">
+                <pre className="overflow-auto rounded-sm border border-line bg-surface p-3 text-label text-text-muted">
                   {JSON.stringify(schema.data.example, null, 2)}
                 </pre>
               </div>

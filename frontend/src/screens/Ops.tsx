@@ -1,3 +1,4 @@
+import { PALETTE } from '../lib/palette'
 import {
   Bar,
   BarChart,
@@ -25,12 +26,12 @@ export default function Ops() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-slate-100">Operations</h1>
+        <h1 className="text-lg font-semibold text-text">Operations</h1>
         <Pill tone="blue">/system/status, /analytics/funnel, /analytics/leakage</Pill>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <Card title="Engine readiness" subtitle="GET /api/v1/system/status">
+        <Card title="Engine readiness" subtitle="Live system status">
           {status.isLoading && <Spinner />}
           {status.isError && (
             <ErrorState
@@ -49,10 +50,10 @@ export default function Ops() {
                 {Object.entries(status.data.engines).map(([name, value]) => (
                   <div
                     key={name}
-                    className="flex items-center justify-between border-b border-ink-800 pb-1 text-xs"
+                    className="flex items-center justify-between border-b border-line pb-1 text-xs"
                   >
-                    <span className="text-slate-300">{name}</span>
-                    <span className="text-quadrant-high">{value}</span>
+                    <span className="text-text-muted">{name}</span>
+                    <span className="text-quadrant-now">{value}</span>
                   </div>
                 ))}
               </div>
@@ -60,10 +61,10 @@ export default function Ops() {
                 {Object.entries(status.data.integrations).map(([name, value]) => (
                   <div
                     key={name}
-                    className="flex items-center justify-between border-b border-ink-800 pb-1 text-xs"
+                    className="flex items-center justify-between border-b border-line pb-1 text-xs"
                   >
-                    <span className="text-slate-300">{name}</span>
-                    <span className="text-quadrant-finance">{value}</span>
+                    <span className="text-text-muted">{name}</span>
+                    <span className="text-quadrant-warming">{value}</span>
                   </div>
                 ))}
               </div>
@@ -114,18 +115,18 @@ export default function Ops() {
                 <div style={{ width: '100%', height: 240 }}>
                   <ResponsiveContainer>
                     <BarChart data={stages} margin={{ top: 8, right: 8, bottom: 8, left: -16 }}>
-                      <CartesianGrid stroke="#1e2b41" strokeDasharray="2 4" vertical={false} />
-                      <XAxis dataKey="stage" tick={{ fill: '#94a3b8', fontSize: 10 }} />
-                      <YAxis tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false} />
+                      <CartesianGrid stroke={PALETTE.line} strokeDasharray="2 4" vertical={false} />
+                      <XAxis dataKey="stage" tick={{ fill: PALETTE.textMuted, fontSize: 10 }} />
+                      <YAxis tick={{ fill: PALETTE.textMuted, fontSize: 10 }} allowDecimals={false} />
                       <Tooltip
                         contentStyle={{
-                          background: '#101827',
-                          border: '1px solid #2b3a52',
+                          background: PALETTE.surfaceRaised,
+                          border: '1px solid #1e2937',
                           borderRadius: 8,
                           fontSize: 11,
                         }}
                       />
-                      <Bar dataKey="count" fill="#e9a825" radius={[3, 3, 0, 0]} />
+                      <Bar dataKey="count" fill={PALETTE.amber} radius={[3, 3, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>
@@ -137,7 +138,7 @@ export default function Ops() {
 
       <Card
         title="Leakage, 48 hours stale"
-        subtitle="GET /api/v1/analytics/leakage"
+        subtitle="Leads that have gone quiet"
       >
         {leakage.isLoading && <Spinner />}
         {leakage.isError && (
@@ -150,13 +151,13 @@ export default function Ops() {
               <Metric label="Stalled" value={leakage.data.stalled_count ?? 0} basis="contacted, then frozen mid funnel" />
               <Metric label="Unrouted" value={leakage.data.unrouted_count ?? 0} basis="qualified but never assigned" />
             </div>
-            <div className="text-[11px] text-slate-500">
+            <div className="text-label text-text-faint">
               Snapshot generated {dateTime(leakage.data.generated_at as string)}
             </div>
             {[...(leakage.data.untouched ?? [])].slice(0, 6).length > 0 && (
-              <div className="overflow-x-auto rounded-lg border border-ink-700">
+              <div className="overflow-x-auto rounded-sm border border-line">
                 <table className="w-full min-w-[640px] text-left text-xs">
-                  <thead className="bg-ink-900 text-[10px] uppercase tracking-wider text-slate-400">
+                  <thead className="bg-surface text-label uppercase tracking-wider text-text-muted">
                     <tr>
                       <th className="px-2.5 py-1.5">Lead</th>
                       <th className="px-2.5 py-1.5">Partner</th>
@@ -168,12 +169,12 @@ export default function Ops() {
                   </thead>
                   <tbody>
                     {[...(leakage.data.untouched ?? [])].slice(0, 6).map((record) => (
-                      <tr key={String(record.lead_id)} className="border-t border-ink-800">
-                        <td className="px-2.5 py-1.5 text-slate-200">{String(record.lead_id)}</td>
-                        <td className="px-2.5 py-1.5 text-slate-400">{String(record.partner_id ?? 'none')}</td>
-                        <td className="px-2.5 py-1.5 text-slate-400">{String(record.current_status ?? '')}</td>
-                        <td className="px-2.5 py-1.5 text-right tabular-nums text-slate-200">{String(record.idle_hours ?? '')}</td>
-                        <td className="px-2.5 py-1.5 text-right tabular-nums text-slate-400">{String(record.sla_limit_hours ?? '')}</td>
+                      <tr key={String(record.lead_id)} className="border-t border-line">
+                        <td className="px-2.5 py-1.5 text-text">{String(record.lead_id)}</td>
+                        <td className="px-2.5 py-1.5 text-text-muted">{String(record.partner_id ?? 'none')}</td>
+                        <td className="px-2.5 py-1.5 text-text-muted">{String(record.current_status ?? '')}</td>
+                        <td className="px-2.5 py-1.5 text-right tabular-nums text-text">{String(record.idle_hours ?? '')}</td>
+                        <td className="px-2.5 py-1.5 text-right tabular-nums text-text-muted">{String(record.sla_limit_hours ?? '')}</td>
                         <td className="px-2.5 py-1.5">
                           <Pill tone={record.severity === 'critical' ? 'red' : 'amber'}>
                             {String(record.severity ?? 'warning')}

@@ -1,6 +1,5 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@import "./theme.css";
 
 :root {
   color-scheme: dark;
@@ -9,47 +8,65 @@
 html,
 body,
 #root {
-  height: 100%;
+  min-height: 100%;
 }
 
 body {
   margin: 0;
-  background: #070b12;
-  color: #e2e8f0;
+  background: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-body-md);
+  font-size: var(--text-body-md);
+  line-height: 1.6;
   font-feature-settings: 'tnum' 1;
   -webkit-font-smoothing: antialiased;
 }
 
+::selection {
+  background: var(--color-amber);
+  color: var(--color-ink);
+}
+
 .maplibregl-map {
-  font-family: inherit;
+  font-family: var(--font-label);
 }
 
 .maplibregl-popup-content {
-  background: #101827;
-  color: #e2e8f0;
-  border: 1px solid #2b3a52;
-  border-radius: 8px;
-  font-size: 12px;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  font-family: var(--font-label);
+  font-size: var(--text-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
 
 .maplibregl-popup-tip {
-  border-top-color: #101827 !important;
+  border-top-color: var(--color-surface-raised) !important;
 }
 
 .maplibregl-ctrl-group {
-  background: #101827 !important;
+  background: var(--color-surface) !important;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm) !important;
 }
 
 .maplibregl-ctrl-group button + button {
-  border-top-color: #2b3a52 !important;
+  border-top-color: var(--color-line) !important;
 }
 
 .maplibregl-ctrl-attrib {
-  background: rgba(7, 11, 18, 0.75) !important;
+  background: color-mix(in srgb, var(--color-ink) 78%, transparent) !important;
+  color: var(--color-text-faint) !important;
 }
 
 .maplibregl-ctrl-attrib a {
-  color: #93c5fd !important;
+  color: var(--color-text-muted) !important;
+}
+
+.maplibregl-ctrl button .maplibregl-ctrl-icon {
+  filter: invert(0.72);
 }
 
 .scrollbar-thin::-webkit-scrollbar {
@@ -58,10 +75,204 @@ body {
 }
 
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #2b3a52;
-  border-radius: 8px;
+  background: var(--color-line);
+  border-radius: var(--radius-pill);
 }
 
 .scrollbar-thin::-webkit-scrollbar-track {
   background: transparent;
+}
+
+/* Figures are the subject. Monospace is for numbers only, never prose. */
+.figure {
+  font-family: var(--font-figure);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+  letter-spacing: var(--tracking-figure);
+}
+
+.figure-sm {
+  font-family: var(--font-figure-sm);
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: 'tnum' 1;
+}
+
+.label-caps {
+  font-family: var(--font-label);
+  font-size: var(--text-label);
+  font-weight: var(--font-weight-label);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+.hairline {
+  border-color: var(--color-line);
+}
+
+/* ------------------------------------------------------------------ */
+/* Motion. Every sequence has a static end state under reduced motion.  */
+/* ------------------------------------------------------------------ */
+
+@keyframes loader-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pin-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scan {
+  0% {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateY(2200%);
+    opacity: 0;
+  }
+}
+
+@keyframes pulse-soft {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@keyframes draw-dash {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-loader-spin {
+  animation: loader-spin var(--motion-loader) linear infinite;
+}
+
+.animate-pin {
+  animation: pin-rise var(--motion-scene) var(--ease-scene) both;
+}
+
+.animate-fade-up {
+  animation: fade-up var(--motion-scene) var(--ease-scene) both;
+}
+
+.animate-pulse-soft {
+  animation: pulse-soft var(--motion-loader) var(--ease-scene) infinite;
+}
+
+.animate-scan {
+  animation: scan 2.4s var(--ease-scene) infinite;
+}
+
+.hero-pin {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border-radius: var(--radius-pill);
+  border: 1.5px solid var(--color-ink);
+  box-shadow: 0 0 0 1px color-mix(in srgb, currentColor 30%, transparent);
+  cursor: pointer;
+  transition:
+    opacity var(--motion-interface) var(--ease-scene),
+    transform var(--motion-interface) var(--ease-scene);
+}
+
+.hero-pin-lead {
+  width: 14px;
+  height: 14px;
+}
+
+.hero-pin::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border-radius: var(--radius-pill);
+  border: 1px solid currentColor;
+  opacity: 0.25;
+}
+
+.hud-corner {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border-color: color-mix(in srgb, var(--color-amber) 60%, transparent);
+  border-style: solid;
+  border-width: 0;
+}
+
+.hud-corner-tl {
+  left: 14px;
+  top: 14px;
+  border-left-width: 1px;
+  border-top-width: 1px;
+}
+
+.hud-corner-tr {
+  right: 14px;
+  top: 14px;
+  border-right-width: 1px;
+  border-top-width: 1px;
+}
+
+.hud-corner-bl {
+  left: 14px;
+  bottom: 14px;
+  border-left-width: 1px;
+  border-bottom-width: 1px;
+}
+
+.hud-corner-br {
+  right: 14px;
+  bottom: 14px;
+  border-right-width: 1px;
+  border-bottom-width: 1px;
+}
+
+.scene {
+  min-height: 260vh;
+  position: relative;
+}
+
+.scene-panel {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
 }

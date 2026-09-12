@@ -37,11 +37,21 @@ export default function App() {
     if (!window.location.hash) goTo('landing')
   }, [ready])
 
+  // The landing page is full-bleed and cinematic, so it sits outside the
+  // console chrome. Every other screen keeps the instrument shell.
+  if (screen === 'landing') {
+    return (
+      <div className="min-h-full">
+        <DegradedBanner />
+        <Landing />
+      </div>
+    )
+  }
+
   return (
     <div className="min-h-full">
       <DegradedBanner />
       <Shell>
-        {screen === 'landing' && <Landing />}
         {screen === 'map' && <MapScreen />}
         {screen === 'leads' && <Leads />}
         {screen === 'lead' && <LeadDetailScreen />}

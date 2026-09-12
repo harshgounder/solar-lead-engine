@@ -14,25 +14,23 @@ export function Card({
   className?: string
 }) {
   return (
-    <section
-      className={`rounded-xl border border-ink-700 bg-ink-850/80 shadow-sm ${className}`}
-    >
+    <section className={`rounded-md border border-line bg-surface ${className}`}>
       {(title || right) && (
-        <header className="flex items-start justify-between gap-3 border-b border-ink-700 px-4 py-3">
+        <header className="flex items-start justify-between gap-3 border-b border-line px-5 py-3">
           <div>
             {title && (
-              <h2 className="text-sm font-semibold tracking-wide text-slate-100">
+              <h2 className="text-sm font-semibold tracking-label text-text">
                 {title}
               </h2>
             )}
             {subtitle && (
-              <p className="mt-0.5 text-xs text-slate-400">{subtitle}</p>
+              <p className="mt-0.5 text-xs text-text-muted">{subtitle}</p>
             )}
           </div>
           {right}
         </header>
       )}
-      <div className="p-4">{children}</div>
+      <div className="p-5">{children}</div>
     </section>
   )
 }
@@ -50,21 +48,17 @@ export function Metric({
 }) {
   const toneClass =
     tone === 'good'
-      ? 'text-quadrant-high'
+      ? 'text-quadrant-now'
       : tone === 'bad'
-        ? 'text-quadrant-risk'
+        ? 'text-quadrant-underwriting'
         : tone === 'warn'
-          ? 'text-solar-400'
-          : 'text-slate-100'
+          ? 'text-amber'
+          : 'text-text'
   return (
-    <div className="rounded-lg border border-ink-700 bg-ink-900/60 px-3 py-2.5">
-      <div className="text-[11px] uppercase tracking-wider text-slate-400">
-        {label}
-      </div>
-      <div className={`mt-1 text-lg font-semibold tabular-nums ${toneClass}`}>
-        {value}
-      </div>
-      {basis && <div className="mt-1 text-[11px] text-slate-500">{basis}</div>}
+    <div className="border-l-2 border-line bg-surface px-4 py-3">
+      <div className="label-caps text-text-faint">{label}</div>
+      <div className={`figure mt-2 text-lg ${toneClass}`}>{value}</div>
+      {basis && <div className="mt-1 text-label text-text-faint">{basis}</div>}
     </div>
   )
 }
@@ -79,16 +73,16 @@ export function Pill({
   title?: string
 }) {
   const tones: Record<string, string> = {
-    slate: 'border-ink-600 bg-ink-800 text-slate-300',
-    green: 'border-quadrant-high/40 bg-quadrant-high/10 text-quadrant-high',
-    red: 'border-quadrant-risk/40 bg-quadrant-risk/10 text-quadrant-risk',
-    blue: 'border-quadrant-finance/40 bg-quadrant-finance/10 text-quadrant-finance',
-    amber: 'border-solar-500/40 bg-solar-500/10 text-solar-400',
+    slate: 'border-line bg-surface-raised text-text-muted',
+    green: 'border-quadrant-now/40 bg-quadrant-now/10 text-quadrant-now',
+    red: 'border-quadrant-underwriting/40 bg-quadrant-underwriting/10 text-quadrant-underwriting',
+    blue: 'border-quadrant-warming/40 bg-quadrant-warming/10 text-quadrant-warming',
+    amber: 'border-amber/40 bg-amber/10 text-amber',
   }
   return (
     <span
       title={title}
-      className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${tones[tone]}`}
+      className={`inline-flex items-center rounded-sm border px-2 py-0.5 text-label font-medium ${tones[tone]}`}
     >
       {children}
     </span>
@@ -112,10 +106,11 @@ export function Button({
 }) {
   const styles: Record<string, string> = {
     primary:
-      'bg-solar-500 text-ink-950 hover:bg-solar-400 disabled:opacity-40',
+      'bg-amber text-ink hover:bg-white disabled:opacity-40',
     ghost:
-      'border border-ink-600 bg-ink-850 text-slate-200 hover:border-ink-600 hover:bg-ink-800 disabled:opacity-40',
-    danger: 'bg-quadrant-risk text-white hover:opacity-90 disabled:opacity-40',
+      'border border-line bg-surface text-text hover:border-text-faint disabled:opacity-40',
+    danger:
+      'bg-quadrant-underwriting text-ink hover:opacity-90 disabled:opacity-40',
   }
   return (
     <button
@@ -123,7 +118,7 @@ export function Button({
       title={title}
       disabled={disabled}
       onClick={onClick}
-      className={`rounded-md px-3 py-1.5 text-xs font-semibold transition-colors ${styles[variant]}`}
+      className={`rounded-sm px-3 py-2 label-caps transition-colors duration-150 ease-scene ${styles[variant]}`}
     >
       {children}
     </button>
@@ -141,11 +136,9 @@ export function Field({
 }) {
   return (
     <label className="block">
-      <span className="text-[11px] uppercase tracking-wider text-slate-400">
-        {label}
-      </span>
+      <span className="label-caps text-text-faint">{label}</span>
       <div className="mt-1">{children}</div>
-      {hint && <div className="mt-1 text-[11px] text-slate-500">{hint}</div>}
+      {hint && <div className="mt-1 text-label text-text-faint">{hint}</div>}
     </label>
   )
 }
@@ -154,7 +147,7 @@ export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
       {...props}
-      className={`w-full rounded-md border border-ink-600 bg-ink-900 px-2.5 py-1.5 text-sm text-slate-100 outline-none focus:border-solar-500 ${props.className ?? ''}`}
+      className={`w-full rounded-sm border border-line bg-surface px-2.5 py-1.5 text-sm text-text outline-none focus:border-amber ${props.className ?? ''}`}
     />
   )
 }
@@ -163,7 +156,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
   return (
     <select
       {...props}
-      className={`w-full rounded-md border border-ink-600 bg-ink-900 px-2.5 py-1.5 text-sm text-slate-100 outline-none focus:border-solar-500 ${props.className ?? ''}`}
+      className={`w-full rounded-sm border border-line bg-surface px-2.5 py-1.5 text-sm text-text outline-none focus:border-amber ${props.className ?? ''}`}
     />
   )
 }
@@ -174,15 +167,15 @@ export function Textarea(
   return (
     <textarea
       {...props}
-      className={`w-full rounded-md border border-ink-600 bg-ink-900 px-2.5 py-1.5 font-mono text-xs text-slate-100 outline-none focus:border-solar-500 ${props.className ?? ''}`}
+      className={`w-full rounded-sm border border-line bg-surface px-2.5 py-1.5 font-figure text-xs text-text outline-none focus:border-amber ${props.className ?? ''}`}
     />
   )
 }
 
 export function Spinner({ label = 'Loading from the live engine' }: { label?: string }) {
   return (
-    <div className="flex items-center gap-2 text-xs text-slate-400">
-      <span className="h-3 w-3 animate-spin rounded-full border-2 border-ink-600 border-t-solar-500" />
+    <div className="flex items-center gap-2 label-caps text-text-faint">
+      <span className="h-3 w-3 animate-spin rounded-pill border border-line border-t-amber" />
       {label}
     </div>
   )
@@ -196,13 +189,13 @@ export function ErrorState({
   onRetry?: () => void
 }) {
   return (
-    <div className="rounded-lg border border-quadrant-risk/40 bg-quadrant-risk/5 px-3 py-2.5 text-xs text-quadrant-risk">
-      <div className="font-semibold">Numbers unavailable</div>
-      <div className="mt-1 text-slate-300">{message}</div>
+    <div className="border-l-2 border-quadrant-underwriting bg-quadrant-underwriting/5 px-4 py-3 text-xs text-quadrant-underwriting">
+      <div className="label-caps">Numbers unavailable</div>
+      <div className="mt-1 text-text-muted">{message}</div>
       {onRetry && (
         <button
           onClick={onRetry}
-          className="mt-2 rounded border border-quadrant-risk/40 px-2 py-0.5 text-[11px]"
+          className="mt-2 rounded-sm border border-quadrant-underwriting/40 px-2 py-1 label-caps"
         >
           Retry
         </button>
@@ -213,7 +206,7 @@ export function ErrorState({
 
 export function Empty({ children }: { children: ReactNode }) {
   return (
-    <div className="rounded-lg border border-dashed border-ink-600 px-3 py-6 text-center text-xs text-slate-500">
+    <div className="rounded-sm border border-dashed border-line px-3 py-8 text-center label-caps text-text-faint">
       {children}
     </div>
   )
@@ -225,13 +218,14 @@ export function KeyValue({
   rows: Array<{ label: string; value: ReactNode }>
 }) {
   return (
-    <dl className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
+    <dl className="grid grid-cols-1">
       {rows.map((row) => (
-        <div key={row.label} className="flex items-baseline justify-between gap-3 border-b border-ink-800/70 pb-1">
-          <dt className="text-[11px] text-slate-400">{row.label}</dt>
-          <dd className="text-right text-xs tabular-nums text-slate-200">
-            {row.value}
-          </dd>
+        <div
+          key={row.label}
+          className="flex items-baseline justify-between gap-3 border-b border-line py-1.5"
+        >
+          <dt className="label-caps text-text-faint">{row.label}</dt>
+          <dd className="figure-sm text-right text-text">{row.value}</dd>
         </div>
       ))}
     </dl>

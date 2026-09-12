@@ -1,3 +1,4 @@
+import { PALETTE } from '../lib/palette'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as Slider from '@radix-ui/react-slider'
 import maplibregl from 'maplibre-gl'
@@ -20,19 +21,6 @@ interface Bbox {
 }
 
 const EMPTY_FC: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] }
-
-// The debug overlay is off for users. Append ?mapdebug=1 to the URL (either
-// before the hash or inside it) to reveal the raw viewport query again.
-function debugOverlayEnabled(): boolean {
-  try {
-    const search = new URLSearchParams(window.location.search)
-    if (search.get('mapdebug') === '1') return true
-    const hashQuery = window.location.hash.split('?')[1] ?? ''
-    return new URLSearchParams(hashQuery).get('mapdebug') === '1'
-  } catch {
-    return false
-  }
-}
 
 // A symbol layer must name a font stack the active basemap's glyph server
 // serves. When it does not, the glyph load fails during tile parsing and the
@@ -57,7 +45,6 @@ export default function MapScreen() {
   const latestHeat = useRef<GeoJSON.FeatureCollection>(EMPTY_FC)
   const basemapInitialised = useRef(false)
   const styleReady = useRef(false)
-  const debugOverlay = useMemo(() => debugOverlayEnabled(), [])
 
   const basemap = useUi((state) => state.basemap)
   const setBasemap = useUi((state) => state.setBasemap)
@@ -69,8 +56,6 @@ export default function MapScreen() {
   const setFilters = useUi((state) => state.setFilters)
   const selectedLeadId = useUi((state) => state.selectedLeadId)
   const selectLead = useUi((state) => state.selectLead)
-  const setLastBboxRequest = useUi((state) => state.setLastBboxRequest)
-  const lastBboxRequest = useUi((state) => state.lastBboxRequest)
 
   const [bbox, setBbox] = useState<Bbox | null>(null)
   const heat = useHeatmap(bbox)
@@ -90,14 +75,14 @@ export default function MapScreen() {
         id: 'coverage-fill',
         type: 'fill',
         source: 'coverage',
-        paint: { 'fill-color': '#f7c948', 'fill-opacity': 0.04 },
+        paint: { 'fill-color': PALETTE.amber, 'fill-opacity': 0.04 },
       })
       map.addLayer({
         id: 'coverage-line',
         type: 'line',
         source: 'coverage',
         paint: {
-          'line-color': '#f7c948',
+          'line-color': PALETTE.amber,
           'line-width': 1.4,
           'line-dasharray': [3, 2],
         },
@@ -150,9 +135,9 @@ export default function MapScreen() {
         paint: {
           'circle-color': [
             'step', ['get', 'point_count'],
-            '#1d9e75', 5,
-            '#e9a825', 15,
-            '#ef4444',
+            PALETTE.quadrantNow, 5,
+            PALETTE.amber, 15,
+            PALETTE.quadrantUnderwriting,
           ],
           'circle-radius': [
             'step', ['get', 'point_count'],
@@ -160,7 +145,7 @@ export default function MapScreen() {
           ],
           'circle-opacity': 0.9,
           'circle-stroke-width': 1.5,
-          'circle-stroke-color': '#070b12',
+          'circle-stroke-color': PALETTE.ink,
         },
       })
       const clusterFont = styleTextFont(map)
@@ -175,7 +160,7 @@ export default function MapScreen() {
             'text-size': 12,
             'text-font': clusterFont,
           },
-          paint: { 'text-color': '#070b12' },
+          paint: { 'text-color': PALETTE.ink },
         })
       }
       map.addLayer({
@@ -186,14 +171,14 @@ export default function MapScreen() {
         paint: {
           'circle-color': [
             'match', ['get', 'routing_class'],
-            'high_priority', '#22c55e',
-            'high_propensity_finance_risk', '#ef4444',
-            'low_propensity_financeable', '#3b82f6',
-            '#64748b',
+            'high_priority', PALETTE.quadrantNow,
+            'high_propensity_finance_risk', PALETTE.quadrantUnderwriting,
+            'low_propensity_financeable', PALETTE.quadrantWarming,
+            PALETTE.quadrantNurture,
           ],
           'circle-radius': 6,
           'circle-stroke-width': 1.5,
-          'circle-stroke-color': '#070b12',
+          'circle-stroke-color': PALETTE.ink,
         },
       })
     }
@@ -218,18 +203,8 @@ export default function MapScreen() {
         limit: 2000,
       }
       setBbox(next)
-      const request =
-        `/api/v1/heatmap/leads?min_lat=${next.min_lat}` +
-        `&max_lat=${next.max_lat}&min_lon=${next.min_lon}` +
-        `&max_lon=${next.max_lon}&min_propensity=${next.min_propensity}` +
-        `&limit=${next.limit}`
-      setLastBboxRequest(request)
-      if (debugOverlay) {
-        // eslint-disable-next-line no-console
-        console.info('[bbox] moveend issues', request)
-      }
     },
-    [filters.minPropensity, setLastBboxRequest, debugOverlay],
+    [filters.minPropensity],
   )
 
   useEffect(() => {
@@ -246,7 +221,7 @@ export default function MapScreen() {
     mapRef.current = map
     // Exposed for the render proof: a script can query rendered features and
     // drive a pan to show the moveend handler firing a fresh bbox request.
-    ;(window as unknown as Record<string, unknown>).__prabhaMap = map
+    ;(window as unknown as Record<string, unknown>).__solarLeadMap = map
     map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right')
     map.addControl(
       new maplibregl.AttributionControl({ compact: true }),
@@ -375,11 +350,11 @@ export default function MapScreen() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-slate-100">Territory map</h1>
+        <h1 className="text-lg font-semibold text-text">Territory map</h1>
         <Pill tone="amber" title="The 5 km coverage ring for EPIP Sitapura">
           EPIP Sitapura, 5 km outline
         </Pill>
-        <span className="text-xs text-slate-400">
+        <span className="text-xs text-text-muted">
           {heat.isSuccess ? `${inView} leads in view` : 'waiting for the first viewport query'}
         </span>
         {heat.isFetching && <Spinner label="querying viewport" />}
@@ -389,9 +364,9 @@ export default function MapScreen() {
         <Card title="Filters and layers" className="xl:order-2">
           <div className="space-y-4">
             <div>
-              <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400">
+              <div className="mb-1 flex items-center justify-between text-label uppercase tracking-wider text-text-muted">
                 <span>Minimum propensity</span>
-                <span className="tabular-nums text-slate-200">
+                <span className="tabular-nums text-text">
                   {filters.minPropensity}
                 </span>
               </div>
@@ -403,17 +378,17 @@ export default function MapScreen() {
                 step={5}
                 onValueChange={([value]) => setFilters({ minPropensity: value })}
               >
-                <Slider.Track className="relative h-1 grow rounded-full bg-ink-700">
-                  <Slider.Range className="absolute h-full rounded-full bg-solar-500" />
+                <Slider.Track className="relative h-1 grow rounded-full bg-line">
+                  <Slider.Range className="absolute h-full rounded-full bg-amber" />
                 </Slider.Track>
-                <Slider.Thumb className="block h-3.5 w-3.5 rounded-full border border-solar-600 bg-solar-400" />
+                <Slider.Thumb className="block h-3.5 w-3.5 rounded-full border border-amber-dim bg-amber" />
               </Slider.Root>
             </div>
 
             <div>
-              <div className="mb-1 flex items-center justify-between text-[11px] uppercase tracking-wider text-slate-400">
+              <div className="mb-1 flex items-center justify-between text-label uppercase tracking-wider text-text-muted">
                 <span>Minimum financing</span>
-                <span className="tabular-nums text-slate-200">
+                <span className="tabular-nums text-text">
                   {filters.minFinancing}
                 </span>
               </div>
@@ -425,15 +400,15 @@ export default function MapScreen() {
                 step={5}
                 onValueChange={([value]) => setFilters({ minFinancing: value })}
               >
-                <Slider.Track className="relative h-1 grow rounded-full bg-ink-700">
-                  <Slider.Range className="absolute h-full rounded-full bg-quadrant-finance" />
+                <Slider.Track className="relative h-1 grow rounded-full bg-line">
+                  <Slider.Range className="absolute h-full rounded-full bg-quadrant-warming" />
                 </Slider.Track>
-                <Slider.Thumb className="block h-3.5 w-3.5 rounded-full border border-quadrant-finance bg-blue-300" />
+                <Slider.Thumb className="block h-3.5 w-3.5 rounded-full border border-quadrant-warming bg-quadrant-warming/60" />
               </Slider.Root>
             </div>
 
             <label className="block">
-              <span className="text-[11px] uppercase tracking-wider text-slate-400">
+              <span className="text-label uppercase tracking-wider text-text-muted">
                 Routing class
               </span>
               <Select
@@ -455,14 +430,14 @@ export default function MapScreen() {
             </label>
 
             <label className="block">
-              <span className="text-[11px] uppercase tracking-wider text-slate-400">
+              <span className="text-label uppercase tracking-wider text-text-muted">
                 Pincode search
               </span>
               <input
                 value={filters.pincode}
                 onChange={(event) => setFilters({ pincode: event.target.value })}
                 placeholder="302022 or a lead prefix"
-                className="mt-1 w-full rounded-md border border-ink-600 bg-ink-900 px-2.5 py-1.5 text-sm text-slate-100 outline-none focus:border-solar-500"
+                className="mt-1 w-full rounded-md border border-line bg-surface px-2.5 py-1.5 text-sm text-text outline-none focus:border-amber"
               />
             </label>
 
@@ -476,7 +451,7 @@ export default function MapScreen() {
             </div>
 
             <label className="block">
-              <span className="text-[11px] uppercase tracking-wider text-slate-400">
+              <span className="text-label uppercase tracking-wider text-text-muted">
                 Basemap
               </span>
               <Select
@@ -491,13 +466,13 @@ export default function MapScreen() {
                 ))}
               </Select>
             </label>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-label text-text-faint">
               {BASEMAPS[basemap].attribution}
             </p>
 
             <div className="flex flex-wrap gap-1.5">
               {ROUTING_ORDER.map((key) => (
-                <span key={key} className="inline-flex items-center gap-1 text-[11px] text-slate-400">
+                <span key={key} className="inline-flex items-center gap-1 text-label text-text-muted">
                   <span
                     className="h-2.5 w-2.5 rounded-full"
                     style={{ background: routingMeta(key).hex }}
@@ -510,15 +485,10 @@ export default function MapScreen() {
         </Card>
 
         <div className="xl:order-1">
-          <div className="relative overflow-hidden rounded-xl border border-ink-700">
+          <div className="relative overflow-hidden rounded-md border border-line">
             <div ref={container} style={{ height: '70vh', minHeight: 540 }} />
-            <div className="pointer-events-none absolute left-2 top-2 rounded-md border border-ink-700 bg-ink-950/85 px-2.5 py-1.5 text-[11px] text-slate-300">
-              <div>{heat.isSuccess ? `${inView} leads in view` : 'querying the API'}</div>
-              {debugOverlay && (
-                <div className="mt-0.5 font-mono text-[10px] text-slate-500">
-                  {lastBboxRequest}
-                </div>
-              )}
+            <div className="pointer-events-none absolute left-2 top-2 rounded-md border border-line bg-ink/85 px-2.5 py-1.5 text-label text-text-muted">
+              <div>{heat.isSuccess ? `${inView} leads in view` : 'querying the viewport'}</div>
             </div>
           </div>
           {heat.isError && (
@@ -529,10 +499,8 @@ export default function MapScreen() {
               />
             </div>
           )}
-          <div className="mt-2 text-[11px] text-slate-500">
-            Every moveend issues the four bbox parameters to /api/v1/heatmap/leads
-            and refreshes the lead count. Add ?mapdebug=1 to the URL to show the
-            raw query on the map.
+          <div className="mt-2 text-label text-text-faint">
+            Every map move re-queries the viewport and refreshes the lead count.
           </div>
         </div>
       </div>

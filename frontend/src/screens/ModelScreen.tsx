@@ -1,3 +1,4 @@
+import { PALETTE } from '../lib/palette'
 import {
   CartesianGrid,
   Line,
@@ -39,22 +40,22 @@ export default function ModelScreen() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-slate-100">Model health</h1>
-        <Pill tone="blue">/learning/model, /calibration, /mistakes</Pill>
+        <h1 className="text-lg font-semibold text-text">Model health</h1>
+        <Pill tone="blue">Model, calibration, mistakes</Pill>
         <Button
           onClick={() => retrain.mutate(1)}
           disabled={retrain.isPending}
-          title="POST /api/v1/learning/run"
+          title="Run a fresh learning pass"
         >
           {retrain.isPending ? 'Retraining' : 'Retrain now'}
         </Button>
         {retrain.isSuccess && (
-          <span className="text-xs text-quadrant-high">
+          <span className="text-xs text-quadrant-now">
             model version {retrain.data.version} written
           </span>
         )}
         {retrain.isError && (
-          <span className="text-xs text-quadrant-risk">
+          <span className="text-xs text-quadrant-underwriting">
             {describeError(retrain.error)}
           </span>
         )}
@@ -63,16 +64,16 @@ export default function ModelScreen() {
       {model.isLoading && <Spinner />}
       {noModel && (
         <Card title="No model trained yet">
-          <p className="text-sm text-slate-300">
+          <p className="text-sm text-text-muted">
             The engine answered 404 with the message{' '}
-            <code className="rounded bg-ink-900 px-1.5 py-0.5 font-mono text-solar-400">
+            <code className="rounded bg-surface px-1.5 py-0.5 font-figure text-amber">
               no model trained yet
             </code>
             . Nothing is faked here: the honest answer on day one is that the
             policy has not learned from outcomes, and the rule based score is
             still in charge.
           </p>
-          <p className="mt-2 text-xs text-slate-500">
+          <p className="mt-2 text-xs text-text-faint">
             Press Retrain now once the event log holds outcomes. The closed loop
             fits on terminal lead outcomes only.
           </p>
@@ -102,20 +103,20 @@ export default function ModelScreen() {
           </div>
           {model.data.feature_importance && (
             <div className="mt-4">
-              <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+              <h3 className="mb-2 text-label font-semibold uppercase tracking-wider text-text-muted">
                 Feature importance as reported
               </h3>
               <div className="space-y-1">
                 {Object.entries(model.data.feature_importance).map(([feature, value]) => (
                   <div key={feature} className="flex items-center gap-2 text-xs">
-                    <span className="w-56 shrink-0 text-slate-400">{feature}</span>
-                    <span className="h-2 flex-1 overflow-hidden rounded bg-ink-800">
+                    <span className="w-56 shrink-0 text-text-muted">{feature}</span>
+                    <span className="h-2 flex-1 overflow-hidden rounded bg-surface-raised">
                       <span
-                        className="block h-full bg-solar-500"
+                        className="block h-full bg-amber"
                         style={{ width: `${Math.min(100, Number(value) * 100)}%` }}
                       />
                     </span>
-                    <span className="w-16 text-right tabular-nums text-slate-300">
+                    <span className="w-16 text-right tabular-nums text-text-muted">
                       {num(Number(value) * 100, 1)}%
                     </span>
                   </div>
@@ -146,30 +147,30 @@ export default function ModelScreen() {
             <div style={{ width: '100%', height: 240 }}>
               <ResponsiveContainer>
                 <LineChart data={bands} margin={{ top: 8, right: 12, bottom: 8, left: -16 }}>
-                  <CartesianGrid stroke="#1e2b41" strokeDasharray="2 4" />
-                  <XAxis dataKey="band" tick={{ fill: '#94a3b8', fontSize: 10 }} />
-                  <YAxis tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false} />
+                  <CartesianGrid stroke={PALETTE.line} strokeDasharray="2 4" />
+                  <XAxis dataKey="band" tick={{ fill: PALETTE.textMuted, fontSize: 10 }} />
+                  <YAxis tick={{ fill: PALETTE.textMuted, fontSize: 10 }} allowDecimals={false} />
                   <Tooltip
                     contentStyle={{
-                      background: '#101827',
-                      border: '1px solid #2b3a52',
+                      background: PALETTE.surfaceRaised,
+                      border: '1px solid #1e2937',
                       borderRadius: 8,
                       fontSize: 11,
                     }}
                   />
-                  <Line type="monotone" dataKey="predicted" stroke="#3b82f6" dot={false} />
-                  <Line type="monotone" dataKey="observed" stroke="#22c55e" dot={false} />
+                  <Line type="monotone" dataKey="predicted" stroke={PALETTE.quadrantWarming} dot={false} />
+                  <Line type="monotone" dataKey="observed" stroke={PALETTE.quadrantNow} dot={false} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
           )}
         </Card>
 
-        <Card title="Named mistakes" subtitle="GET /learning/mistakes">
+        <Card title="Named mistakes" subtitle="Mistakes the model should avoid">
           {mistakes.isLoading && <Spinner />}
           {mistakes.isError && <ErrorState message={describeError(mistakes.error)} />}
           {mistakes.data && (
-            <pre className="max-h-64 overflow-auto rounded-lg border border-ink-700 bg-ink-900 p-3 text-[11px] text-slate-300 scrollbar-thin">
+            <pre className="max-h-64 overflow-auto rounded-sm border border-line bg-surface p-3 text-label text-text-muted scrollbar-thin">
               {JSON.stringify(mistakes.data, null, 2)}
             </pre>
           )}

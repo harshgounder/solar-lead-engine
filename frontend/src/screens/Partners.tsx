@@ -15,14 +15,14 @@ export default function Partners() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-slate-100">Partners</h1>
+        <h1 className="text-lg font-semibold text-text">Partners</h1>
         <Pill tone="blue">/partners, /partners/scorecard, /partners/route</Pill>
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[1fr_380px]">
         <Card
           title="Registry"
-          subtitle={partners.data ? `${partners.data.count} partners on file` : 'GET /api/v1/partners'}
+          subtitle={partners.data ? `${partners.data.count} partners on file` : 'partner records on file'}
         >
           {partners.isLoading && <Spinner />}
           {partners.isError && (
@@ -33,45 +33,45 @@ export default function Partners() {
               {partners.data.partners.map((partner) => (
                 <div
                   key={partner.partner_id}
-                  className="rounded-lg border border-ink-700 bg-ink-900/60 p-3"
+                  className="rounded-sm border border-line bg-surface/60 p-3"
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div>
-                      <div className="text-sm font-semibold text-slate-100">
+                      <div className="text-sm font-semibold text-text">
                         {partner.name}
                       </div>
-                      <div className="text-[11px] text-slate-500">
+                      <div className="text-label text-text-faint">
                         {partner.partner_id}
                       </div>
                     </div>
                     <Pill tone="amber">rating {num(partner.rating, 1)}</Pill>
                   </div>
-                  <dl className="mt-2 space-y-1 text-[11px] text-slate-400">
+                  <dl className="mt-2 space-y-1 text-label text-text-muted">
                     <div className="flex justify-between">
                       <dt>segments</dt>
-                      <dd className="text-slate-300">
+                      <dd className="text-text-muted">
                         {partner.segments.map(titleCase).join(', ')}
                       </dd>
                     </div>
                     <div className="flex justify-between">
                       <dt>capacity band</dt>
-                      <dd className="text-slate-300">
+                      <dd className="text-text-muted">
                         {partner.min_capacity_kw} to {partner.max_capacity_kw} kW
                       </dd>
                     </div>
                     <div className="flex justify-between">
                       <dt>pincode prefixes</dt>
-                      <dd className="text-slate-300">
+                      <dd className="text-text-muted">
                         {partner.pincode_prefixes.join(', ')}
                       </dd>
                     </div>
                     <div className="flex justify-between">
                       <dt>daily cap</dt>
-                      <dd className="text-slate-300">{partner.daily_lead_cap}</dd>
+                      <dd className="text-text-muted">{partner.daily_lead_cap}</dd>
                     </div>
                     <div className="flex justify-between">
                       <dt>contact SLA</dt>
-                      <dd className="text-slate-300">{partner.contact_sla_hours} h</dd>
+                      <dd className="text-text-muted">{partner.contact_sla_hours} h</dd>
                     </div>
                   </dl>
                 </div>
@@ -80,7 +80,7 @@ export default function Partners() {
           )}
         </Card>
 
-        <Card title="Route a lead" subtitle="POST /api/v1/partners/route">
+        <Card title="Route a lead" subtitle="Match a scored lead to a partner">
           <div className="space-y-3">
             <Field label="Lead id">
               <Input value={leadId} onChange={(event) => setLeadId(event.target.value)} />
@@ -121,17 +121,17 @@ export default function Partners() {
             </Button>
             {route.isError && <ErrorState message={describeError(route.error)} />}
             {route.data && (
-              <div className="rounded-lg border border-ink-700 bg-ink-900/60 p-3 text-xs">
+              <div className="rounded-sm border border-line bg-surface/60 p-3 text-xs">
                 <div className="flex items-center gap-2">
                   <Pill tone={route.data.routed ? 'green' : 'amber'}>
                     {route.data.routed ? 'routed' : 'not routed'}
                   </Pill>
-                  <span className="text-slate-300">
+                  <span className="text-text-muted">
                     {route.data.partner_id ?? route.data.reason ?? 'no partner'}
                   </span>
                 </div>
                 {route.data.candidates && route.data.candidates.length > 0 && (
-                  <pre className="mt-2 max-h-40 overflow-auto text-[11px] text-slate-400 scrollbar-thin">
+                  <pre className="mt-2 max-h-40 overflow-auto text-label text-text-muted scrollbar-thin">
                     {JSON.stringify(route.data.candidates, null, 2)}
                   </pre>
                 )}
@@ -151,9 +151,9 @@ export default function Partners() {
           <Empty>No partner activity in the window yet.</Empty>
         )}
         {scorecard.data && scorecard.data.partners.length > 0 && (
-          <div className="overflow-x-auto rounded-lg border border-ink-700">
+          <div className="overflow-x-auto rounded-sm border border-line">
             <table className="w-full min-w-[720px] text-left text-xs">
-              <thead className="bg-ink-900 text-[10px] uppercase tracking-wider text-slate-400">
+              <thead className="bg-surface text-label uppercase tracking-wider text-text-muted">
                 <tr>
                   <th className="px-2.5 py-1.5">Partner</th>
                   <th className="px-2.5 py-1.5 text-right">Assigned</th>
@@ -166,18 +166,18 @@ export default function Partners() {
               </thead>
               <tbody>
                 {scorecard.data.partners.map((row) => (
-                  <tr key={String(row.partner_id)} className="border-t border-ink-800">
-                    <td className="px-2.5 py-1.5 text-slate-200">{String(row.partner_id)}</td>
-                    <td className="px-2.5 py-1.5 text-right tabular-nums text-slate-300">{Number(row.assigned ?? 0)}</td>
-                    <td className="px-2.5 py-1.5 text-right tabular-nums text-slate-300">{Number(row.contacted ?? 0)}</td>
-                    <td className="px-2.5 py-1.5 text-right tabular-nums text-quadrant-high">{Number(row.funded ?? 0)}</td>
-                    <td className="px-2.5 py-1.5 text-right tabular-nums text-slate-400">{Number(row.dropped ?? 0)}</td>
-                    <td className="px-2.5 py-1.5 text-right tabular-nums text-slate-300">
+                  <tr key={String(row.partner_id)} className="border-t border-line">
+                    <td className="px-2.5 py-1.5 text-text">{String(row.partner_id)}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums text-text-muted">{Number(row.assigned ?? 0)}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums text-text-muted">{Number(row.contacted ?? 0)}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums text-quadrant-now">{Number(row.funded ?? 0)}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums text-text-muted">{Number(row.dropped ?? 0)}</td>
+                    <td className="px-2.5 py-1.5 text-right tabular-nums text-text-muted">
                       {row.conversion_rate === undefined || row.conversion_rate === null
                         ? 'unavailable'
                         : `${num(row.conversion_rate as number, 1)}%`}
                     </td>
-                    <td className="px-2.5 py-1.5 text-right tabular-nums text-slate-400">
+                    <td className="px-2.5 py-1.5 text-right tabular-nums text-text-muted">
                       {row.avg_first_response_hours === undefined || row.avg_first_response_hours === null
                         ? 'unavailable'
                         : num(row.avg_first_response_hours as number, 2)}

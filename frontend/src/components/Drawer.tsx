@@ -23,7 +23,7 @@ export default function Drawer({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 z-40 bg-ink-950/70"
+                className="fixed inset-0 z-40 bg-ink/70"
               />
             </Dialog.Overlay>
             <Dialog.Content asChild>
@@ -32,13 +32,13 @@ export default function Drawer({
                 animate={{ x: 0 }}
                 exit={{ x: '100%' }}
                 transition={{ type: 'spring', damping: 30, stiffness: 300 }}
-                className="fixed right-0 top-0 z-50 h-full w-full max-w-2xl overflow-y-auto border-l border-ink-700 bg-ink-900 p-4 shadow-2xl scrollbar-thin"
+                className="fixed right-0 top-0 z-50 h-full w-full max-w-2xl overflow-y-auto border-l border-line bg-surface p-4 shadow-2xl scrollbar-thin"
               >
                 <div className="mb-3 flex items-start justify-between gap-3">
-                  <Dialog.Title className="text-sm font-semibold text-slate-100">
+                  <Dialog.Title className="text-sm font-semibold text-text">
                     {title}
                   </Dialog.Title>
-                  <Dialog.Close className="rounded-md border border-ink-600 px-2 py-1 text-xs text-slate-300">
+                  <Dialog.Close className="rounded-md border border-line px-2 py-1 text-xs text-text-muted">
                     Close
                   </Dialog.Close>
                 </div>

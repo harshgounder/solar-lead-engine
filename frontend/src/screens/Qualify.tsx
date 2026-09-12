@@ -71,16 +71,16 @@ export default function Qualify() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-slate-100">
+        <h1 className="text-lg font-semibold text-text">
           Live qualification funnel
         </h1>
-        <Pill tone="blue">POST /api/v1/whatsapp/simulate</Pill>
-        <label className="flex items-center gap-2 text-xs text-slate-400">
+        <Pill tone="blue">WhatsApp simulator</Pill>
+        <label className="flex items-center gap-2 text-xs text-text-muted">
           phone
           <input
             value={phone}
             onChange={(event) => setPhone(event.target.value)}
-            className="w-40 rounded-md border border-ink-600 bg-ink-900 px-2 py-1 text-xs text-slate-100 outline-none focus:border-solar-500"
+            className="w-40 rounded-md border border-line bg-surface px-2 py-1 text-xs text-text outline-none focus:border-amber"
           />
         </label>
         {simulate.isPending && <Spinner label="driving the engine" />}
@@ -115,13 +115,13 @@ export default function Qualify() {
                     className={`flex ${inbound ? 'justify-end' : 'justify-start'}`}
                   >
                     <div
-                      className={`max-w-[80%] rounded-lg px-3 py-2 text-sm ${
+                      className={`max-w-[80%] rounded-sm px-3 py-2 text-sm ${
                         inbound
-                          ? 'bg-solar-500/15 text-solar-400'
-                          : 'bg-ink-700 text-slate-100'
+                          ? 'bg-amber/15 text-amber'
+                          : 'bg-line text-text'
                       }`}
                     >
-                      <div className="mb-0.5 text-[10px] uppercase tracking-wider text-slate-400">
+                      <div className="mb-0.5 text-label uppercase tracking-wider text-text-muted">
                         {inbound ? 'customer' : 'engine'} | {dateTime(message.created_at)}
                       </div>
                       {message.body}
@@ -143,7 +143,7 @@ export default function Qualify() {
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
               placeholder="1, 302022, 700, skip ..."
-              className="flex-1 rounded-md border border-ink-600 bg-ink-900 px-3 py-2 text-sm text-slate-100 outline-none focus:border-solar-500"
+              className="flex-1 rounded-md border border-line bg-surface px-3 py-2 text-sm text-text outline-none focus:border-amber"
             />
             <Button type="submit" disabled={simulate.isPending}>
               Send
@@ -162,19 +162,19 @@ export default function Qualify() {
                     key={stage}
                     className={`flex items-center gap-2 rounded px-2 py-1 text-xs ${
                       active
-                        ? 'bg-solar-500/15 text-solar-400'
+                        ? 'bg-amber/15 text-amber'
                         : passed
-                          ? 'text-slate-400'
-                          : 'text-slate-600'
+                          ? 'text-text-muted'
+                          : 'text-text-faint'
                     }`}
                   >
                     <span
                       className={`h-1.5 w-1.5 rounded-full ${
                         active
-                          ? 'bg-solar-400'
+                          ? 'bg-amber'
                           : passed
-                            ? 'bg-quadrant-high'
-                            : 'bg-ink-600'
+                            ? 'bg-quadrant-now'
+                            : 'bg-line'
                       }`}
                     />
                     {stage}
@@ -187,16 +187,16 @@ export default function Qualify() {
           <Card title="Last reply">
             <dl className="space-y-1.5 text-xs">
               <div className="flex justify-between">
-                <dt className="text-slate-400">state</dt>
-                <dd className="text-slate-200">{state}</dd>
+                <dt className="text-text-muted">state</dt>
+                <dd className="text-text">{state}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-400">lead id</dt>
-                <dd className="text-slate-200">{lastReply?.lead_id ?? 'not created'}</dd>
+                <dt className="text-text-muted">lead id</dt>
+                <dd className="text-text">{lastReply?.lead_id ?? 'not created'}</dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-slate-400">terminal</dt>
-                <dd className="text-slate-200">
+                <dt className="text-text-muted">terminal</dt>
+                <dd className="text-text">
                   {lastReply ? String(lastReply.terminal) : 'not started'}
                 </dd>
               </div>

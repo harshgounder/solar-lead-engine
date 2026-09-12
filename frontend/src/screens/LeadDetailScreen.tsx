@@ -25,7 +25,7 @@ export default function LeadDetailScreen() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-lg font-semibold text-slate-100">Lead detail</h1>
+        <h1 className="text-lg font-semibold text-text">Lead detail</h1>
         <Button variant="ghost" onClick={() => goTo('leads')}>
           Back to console
         </Button>

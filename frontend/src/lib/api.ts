@@ -56,7 +56,7 @@ export async function request<T>(
   } catch (error) {
     if (options.signal?.aborted) throw error
     throw new ApiError(
-      `no response from the engine at ${API_BASE} at ${new Date().toLocaleTimeString()}`,
+      `no response from the live engine at ${new Date().toLocaleTimeString()}`,
       0,
     )
   } finally {
